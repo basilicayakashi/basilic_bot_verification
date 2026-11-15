@@ -699,7 +699,6 @@ Wyświetla wszystkie kategorie na serwerze, role, które zawierają, oraz inform
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
-    roleMsgDeleteText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Aktualna konfiguracja bota**
@@ -715,8 +714,6 @@ Wyświetla wszystkie kategorie na serwerze, role, które zawierają, oraz inform
 ${autokickSettings_days < 1 ? "Żaden członek nie będzie automatycznie wyrzucany podczas dołączania do serwera" : `Członkowie, którzy dołączą z kontem utworzonym w ciągu ostatnich ${autokickSettings_days} dni, zostaną automatycznie wyrzuceni`}
 
 ${questionsText}
-
-${roleMsgDeleteText}
   
 ## Darmowe gry
 
@@ -820,6 +817,14 @@ Ustawienie 0 dni oznacza, że funkcja auto kick jest wyłączona`,
   reminderListTitle: "**Skonfigurowane przypomnienia**",
   reminderDeleted: (hours: number) => `🗑️ Przypomnienie **${hours} h** usunięte (oczekujące wysyłki zostały anulowane)`,
   reminderNotFound: (hours: number) => `❌ Brak przypomnienia z opóźnieniem **${hours} h**`,
+  roleMentionLogChannelRequired: "Przy pierwszej konfiguracji tego polecenia należy podać kanał",
+  roleMentionLogEnabled: (channelId: string) => `✅ Dziennik wzmianek o rolach włączony. Wiadomości wspominające rolę serwera będą kopiowane do <#${channelId}>`,
+  roleMentionLogDisabled: "✅ Dziennik wzmianek o rolach wyłączony",
+  viewSettingsRoleMentionLog: (enabled: boolean, channelId: string) => `## 📋 Dziennik wzmianek o rolach
+
+**Włączony:** ${enabled ? "tak" : "nie"}
+**Kanał dziennika:** <#${channelId}>
+`,
 };
 
 const pl_out: MessagesOut = {
@@ -967,8 +972,9 @@ const pl_server: MessagesServer = {
     masterColumnHeader: 'Master',
     masterDeclaredWithSymbol: (symbol) => `Zostałeś/-aś teraz zadeklarowany(a) jako **master** wraz ze symbolem ${symbol}.`,
     symbolChanged: (symbol) => `Twój symbol został zaktualizowany: ${symbol}.`,
-
-  }
+  },
+  roleMentionLogRolesLabel: "Role",
+  roleMentionLogLinkLabel: "Link",
 };
 
 const pl_internal: MessagesInternal = {

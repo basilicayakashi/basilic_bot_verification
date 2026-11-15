@@ -183,20 +183,6 @@ export function initDb(): Observable<void> {
       FOREIGN KEY (panel_id) REFERENCES role_panels(id) ON DELETE CASCADE
     )`,
 
-    // Suppression de messages par rôle
-    `CREATE TABLE IF NOT EXISTS guild_role_message_delete_settings (
-      guild_id   TEXT PRIMARY KEY,
-      enabled    BOOLEAN NOT NULL,
-      role_id1   TEXT,
-      role_id2   TEXT,
-      role_id3   TEXT,
-      role_id4   TEXT,
-      role_id5   TEXT,
-      channel_id TEXT,
-      updated_by TEXT NOT NULL,
-      updated_at TIMESTAMPTZ NOT NULL
-    )`,
-
     // Catégories de reaction roles
     `CREATE TABLE IF NOT EXISTS reaction_role_categories (
       id       SERIAL PRIMARY KEY,
@@ -328,6 +314,15 @@ export function initDb(): Observable<void> {
 
     `CREATE INDEX IF NOT EXISTS idx_pending_member_reminders_send_at
     ON pending_member_reminders (send_at)`,
+
+    //logs des messages mentionnant un rôle personnalisé
+    `CREATE TABLE IF NOT EXISTS guild_role_mention_log_settings (
+    guild_id   TEXT PRIMARY KEY,
+    enabled    BOOLEAN NOT NULL DEFAULT TRUE,
+    channel_id TEXT NOT NULL,
+    updated_by TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL
+  )`,
   ];
 
   return from(
@@ -754,47 +749,6 @@ export function deleteFreeGamePublication(guildId: string, freeGameId: number): 
   return execute(
     "DELETE FROM free_games_publications WHERE guild_id = $1 AND free_game_id = $2",
     [guildId, freeGameId]
-  );
-}
-
-// ---------------------------------------------------------------------------
-// guild_role_message_delete_settings
-// ---------------------------------------------------------------------------
-
-export function getGuildRoleMessageDeleteSettings(guildId: string): Observable<GuildRoleMessageDeleteSettingsRow | null> {
-  return queryOne<GuildRoleMessageDeleteSettingsRow>(
-    "SELECT * FROM guild_role_message_delete_settings WHERE guild_id = $1",
-    [guildId]
-  );
-}
-
-export function upsertGuildRoleMessageDeleteSettings(
-  guildId: string,
-  enabled: boolean,
-  roleId1: string | null,
-  roleId2: string | null,
-  roleId3: string | null,
-  roleId4: string | null,
-  roleId5: string | null,
-  updatedBy: string,
-  updatedAt: string,
-  channel_id: string | null
-): Observable<void> {
-  return execute(
-    `INSERT INTO guild_role_message_delete_settings
-       (guild_id, enabled, role_id1, role_id2, role_id3, role_id4, role_id5, updated_by, updated_at, channel_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     ON CONFLICT (guild_id) DO UPDATE SET
-       enabled    = EXCLUDED.enabled,
-       role_id1   = EXCLUDED.role_id1,
-       role_id2   = EXCLUDED.role_id2,
-       role_id3   = EXCLUDED.role_id3,
-       role_id4   = EXCLUDED.role_id4,
-       role_id5   = EXCLUDED.role_id5,
-       channel_id = EXCLUDED.channel_id,
-       updated_by = EXCLUDED.updated_by,
-       updated_at = EXCLUDED.updated_at`,
-    [guildId, enabled, roleId1, roleId2, roleId3, roleId4, roleId5, updatedBy, updatedAt, channel_id]
   );
 }
 
@@ -1311,6 +1265,32 @@ export function claimDueMemberReminders(): Observable<DueMemberReminderRow[]> {
   );
 }
 
+export function getGuildRoleMentionLogSettings(guildId: string): Observable<GuildRoleMentionLogSettingsRow | null> {
+  return queryOne<GuildRoleMentionLogSettingsRow>(
+    "SELECT * FROM guild_role_mention_log_settings WHERE guild_id = $1",
+    [guildId]
+  );
+}
+
+export function upsertGuildRoleMentionLogSettings(
+  guildId: string,
+  enabled: boolean,
+  channelId: string,
+  updatedBy: string,
+  updatedAt: string
+): Observable<void> {
+  return execute(
+    `INSERT INTO guild_role_mention_log_settings (guild_id, enabled, channel_id, updated_by, updated_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (guild_id) DO UPDATE SET
+       enabled    = EXCLUDED.enabled,
+       channel_id = EXCLUDED.channel_id,
+       updated_by = EXCLUDED.updated_by,
+       updated_at = EXCLUDED.updated_at`,
+    [guildId, enabled, channelId, updatedBy, updatedAt]
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -1415,19 +1395,6 @@ export type PendingVerificationSubmissionRow = {
   expires_at: string;
 };
 
-export type GuildRoleMessageDeleteSettingsRow = {
-  guild_id: string;
-  enabled: boolean;
-  role_id1: string | null;
-  role_id2: string | null;
-  role_id3: string | null;
-  role_id4: string | null;
-  role_id5: string | null;
-  updated_by: string;
-  updated_at: string;
-  channel_id: string | null;
-};
-
 export type RolePanelRow = {
   id: number;
   guild_id: string;
@@ -1506,4 +1473,12 @@ export type DueMemberReminderRow = {
   user_id: string;
   delay_hours: number;
   message_content: string;
+};
+
+export type GuildRoleMentionLogSettingsRow = {
+  guild_id: string;
+  enabled: boolean;
+  channel_id: string;
+  updated_by: string;
+  updated_at: string;
 };

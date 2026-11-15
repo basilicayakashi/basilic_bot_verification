@@ -691,7 +691,6 @@ Muestra todas las categorías del servidor, los roles que contienen y si su pane
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
-    roleMsgDeleteText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Configuración actual del bot**
@@ -707,9 +706,7 @@ Muestra todas las categorías del servidor, los roles que contienen y si su pane
 ${autokickSettings_days < 1 ? "Ningún miembro será expulsado automáticamente al unirse al servidor" : `Los miembros que se unan con una cuenta creada en los últimos ${autokickSettings_days} días serán expulsados automáticamente`}
 
 ${questionsText}
-
-${roleMsgDeleteText}
-  
+ 
 ## Juegos gratuitos
 
 1) Activado: ${freeGamesEnabled ? "sí" : "no"}
@@ -812,6 +809,14 @@ Si estableces 0 días, la función de auto kick está desactivada`,
   reminderListTitle: "**Recordatorios configurados**",
   reminderDeleted: (hours: number) => `🗑️ Recordatorio de **${hours} h** eliminado (los envíos pendientes se cancelan)`,
   reminderNotFound: (hours: number) => `❌ No hay ningún recordatorio configurado con un retraso de **${hours} h**`,
+  roleMentionLogChannelRequired: "Debes indicar un canal la primera vez que configures este comando",
+  roleMentionLogEnabled: (channelId: string) => `✅ Registro de menciones de roles activado. Los mensajes que mencionen un rol del servidor se copiarán en <#${channelId}>`,
+  roleMentionLogDisabled: "✅ Registro de menciones de roles desactivado",
+  viewSettingsRoleMentionLog: (enabled: boolean, channelId: string) => `## 📋 Registro de menciones de roles
+
+**Activado:** ${enabled ? "sí" : "no"}
+**Canal de registro:** <#${channelId}>
+`,
 };
 
 const es_out: MessagesOut = {
@@ -965,8 +970,9 @@ const es_server: MessagesServer = {
     masterColumnHeader: 'Maestro',
     masterDeclaredWithSymbol: (symbol) => `Ahora estás declarado como **maestro**, con el símbolo ${symbol}.`,
     symbolChanged: (symbol) => `Tu símbolo se ha actualizado: ${symbol}.`,
-
-  }
+  },
+  roleMentionLogRolesLabel: "Roles",
+  roleMentionLogLinkLabel: "Enlace",
 };
 
 const es_internal: MessagesInternal = {

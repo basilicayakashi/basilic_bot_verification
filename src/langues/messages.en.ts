@@ -691,7 +691,6 @@ Displays all categories on the server, the roles they contain, and whether their
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
-    roleMsgDeleteText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Current bot configuration**
@@ -707,8 +706,6 @@ Displays all categories on the server, the roles they contain, and whether their
 ${autokickSettings_days < 1 ? "No members will be auto-kicked when joining the server" : `Members who join with an account created within the last ${autokickSettings_days} days will be auto-kicked`}
 
 ${questionsText}
-
-${roleMsgDeleteText}
 
 ## Free games
 
@@ -812,6 +809,14 @@ If you set 0 days, the auto kick feature is disabled`,
   reminderListTitle: "**Configured reminders**",
   reminderDeleted: (hours: number) => `🗑️ **${hours} h** reminder deleted (pending sends are cancelled)`,
   reminderNotFound: (hours: number) => `❌ No reminder configured with a **${hours} h** delay`,
+  roleMentionLogChannelRequired: "You must specify a channel the first time you configure this command",
+  roleMentionLogEnabled: (channelId: string) => `✅ Role mention log enabled. Messages mentioning a server role will be copied to <#${channelId}>`,
+  roleMentionLogDisabled: "✅ Role mention log disabled",
+  viewSettingsRoleMentionLog: (enabled: boolean, channelId: string) => `## 📋 Role mention log
+
+**Enabled:** ${enabled ? "yes" : "no"}
+**Log channel:** <#${channelId}>
+`,
 };
 
 const en_out: MessagesOut = {
@@ -998,7 +1003,9 @@ const en_server: MessagesServer = {
     masterColumnHeader: 'Master',
     masterDeclaredWithSymbol: (symbol) => `You are now declared as **master**, with the symbol ${symbol}.`,
     symbolChanged: (symbol) => `Your symbol has been updated: ${symbol}.`,
-  }
+  },
+  roleMentionLogRolesLabel: "Roles",
+  roleMentionLogLinkLabel: "Link",
 };
 
 const en_internal: MessagesInternal = {

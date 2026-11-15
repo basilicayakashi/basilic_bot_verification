@@ -134,7 +134,6 @@ export type MessagesIn = {
         freeGamesChannel: string,
         includeSteam: boolean,
         includeEpicGames: boolean,
-        roleMsgDeleteText: string,
         BlcklistAlertChannel: string,
         autokickSettings_days: number
     ) => string;
@@ -196,6 +195,10 @@ export type MessagesIn = {
     reminderListTitle: string;
     reminderDeleted: (hours: number) => string;
     reminderNotFound: (hours: number) => string;
+    roleMentionLogChannelRequired: string;
+    roleMentionLogEnabled: (channelId: string) => string;
+    roleMentionLogDisabled: string;
+    viewSettingsRoleMentionLog: (enabled: boolean, channelId: string) => string;
 };
 
 export type MessagesOut = {
@@ -338,6 +341,8 @@ export type MessagesServer = {
         masterDeclaredWithSymbol: (symbol: string) => string;
         symbolChanged: (symbol: string) => string;
     }
+    roleMentionLogRolesLabel: string;
+    roleMentionLogLinkLabel: string;
 };
 
 export type MessagesInternal = {

@@ -692,7 +692,6 @@ Zeigt alle Kategorien des Servers, die darin enthaltenen Rollen und ob ihr Panel
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
-    roleMsgDeleteText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Aktuelle Bot-Konfiguration**
@@ -708,8 +707,6 @@ Zeigt alle Kategorien des Servers, die darin enthaltenen Rollen und ob ihr Panel
 ${autokickSettings_days < 1 ? "Beim Beitreten werden keine Mitglieder automatisch gekickt" : `Mitglieder, die beitreten und deren Konto innerhalb der letzten ${autokickSettings_days} Tage erstellt wurde, werden automatisch gekickt`}
 
 ${questionsText}
-
-${roleMsgDeleteText}
 
 ## Kostenlose Spiele
 
@@ -813,6 +810,14 @@ Wenn du 0 Tage einstellst, ist die Auto-Kick-Funktion deaktiviert`,
   reminderListTitle: "**Konfigurierte Erinnerungen**",
   reminderDeleted: (hours: number) => `🗑️ Erinnerung mit **${hours} h** Verzögerung gelöscht (ausstehende Sendungen werden abgebrochen)`,
   reminderNotFound: (hours: number) => `❌ Es ist keine Erinnerung mit einer Verzögerung von **${hours} h** konfiguriert`,
+  roleMentionLogChannelRequired: "Beim ersten Einrichten dieses Befehls muss ein Kanal angegeben werden",
+  roleMentionLogEnabled: (channelId: string) => `✅ Rollen-Erwähnungsprotokoll aktiviert. Nachrichten, die eine Serverrolle erwähnen, werden nach <#${channelId}> kopiert`,
+  roleMentionLogDisabled: "✅ Rollen-Erwähnungsprotokoll deaktiviert",
+  viewSettingsRoleMentionLog: (enabled: boolean, channelId: string) => `## 📋 Rollen-Erwähnungsprotokoll
+
+**Aktiviert:** ${enabled ? "Ja" : "Nein"}
+**Protokollkanal:** <#${channelId}>
+`,
 };
 
 const de_out: MessagesOut = {
@@ -966,7 +971,9 @@ const de_server: MessagesServer = {
     masterColumnHeader: 'Master',
     masterDeclaredWithSymbol: (symbol) => `Du bist jetzt als **Master** deklariert, mit dem Symbol ${symbol}.`,
     symbolChanged: (symbol) => `Dein Symbol wurde aktualisiert: ${symbol}.`,
-  }
+  },
+  roleMentionLogRolesLabel: "Rollen",
+  roleMentionLogLinkLabel: "Link",
 };
 
 const de_internal: MessagesInternal = {

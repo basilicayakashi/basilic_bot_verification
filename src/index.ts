@@ -61,8 +61,6 @@ import {
   getAllFreeGames,
   getExpiredFreeGamePublications,
   deleteFreeGamePublication,
-  getGuildRoleMessageDeleteSettings,
-  upsertGuildRoleMessageDeleteSettings,
   getReactionRoleEntries,
   getReactionRolePanelByCategory,
   insertReactionRolePanel,
@@ -90,7 +88,6 @@ import {
   GuildVerificationSettingsRow,
   GuildSpamSettingsRow,
   GuildWelcomeMessageRow,
-  GuildRoleMessageDeleteSettingsRow,
   ReactionRoleEntryRow,
   ReactionRoleCategoryRow,
   ReactionRolePanelRow,
@@ -102,7 +99,10 @@ import {
   getGuildReminders,
   insertGuildReminder,
   deleteGuildReminder,
-  cancelPendingMemberReminders
+  cancelPendingMemberReminders,
+  getGuildRoleMentionLogSettings,
+  upsertGuildRoleMentionLogSettings,
+  GuildRoleMentionLogSettingsRow,
 } from "./database/sql.js";
 
 import {
@@ -738,101 +738,103 @@ export const commands = [
         })
         .setRequired(false)
     ),
-  new SlashCommandBuilder()
-    .setName("role-used-msg-delete")
-    .setDescription("Delete new messages mentioning a configured role")
-    .setDescriptionLocalizations({
-      [Locale.French]: "Supprimer les nouveaux messages mentionnant un rôle configuré",
-      [Locale.SpanishES]: "Eliminar los nuevos mensajes que mencionan un rol configurado",
-      [Locale.German]: "Neue Nachrichten löschen, die einen konfigurierten Rollen erwähnen",
-      [Locale.Polish]: "Usuń nowe wiadomości wspominające skonfigurowaną rolę",
-    })
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addBooleanOption((option) =>
-      option
-        .setName("enabled")
-        .setDescription("Enable or disable message deletion")
-        .setDescriptionLocalizations({
-          [Locale.French]: "Activer ou désactiver la suppression des messages",
-          [Locale.SpanishES]: "Habilitar o deshabilitar la eliminación de mensajes",
-          [Locale.German]: "Löschen von Nachrichten aktivieren oder deaktivieren",
-          [Locale.Polish]: "Włącz lub wyłącz usuwanie wiadomości",
-        })
-        .setRequired(true)
-    )
-    .addRoleOption((option) =>
-      option
-        .setName("role_1")
-        .setDescription("First role that will trigger message deletion")
-        .setDescriptionLocalizations({
-          [Locale.French]: "Premier rôle qui déclenchera la suppression du message",
-          [Locale.SpanishES]: "Primer rol que activará la eliminación del mensaje",
-          [Locale.German]: "Erste Rolle, die das Löschen der Nachricht auslöst",
-          [Locale.Polish]: "Pierwsza rola, która uruchomi usunięcie wiadomości",
-        })
-        .setRequired(false)
-    )
-    .addRoleOption((option) =>
-      option
-        .setName("role_2")
-        .setDescription("Second role that will trigger message deletion")
-        .setDescriptionLocalizations({
-          [Locale.French]: "Deuxième rôle qui déclenchera la suppression du message",
-          [Locale.SpanishES]: "Segundo rol que activará la eliminación del mensaje",
-          [Locale.German]: "Zweite Rolle, die das Löschen der Nachricht auslöst",
-          [Locale.Polish]: "Druga rola, która uruchomi usunięcie wiadomości",
-        })
-        .setRequired(false)
-    )
-    .addRoleOption((option) =>
-      option
-        .setName("role_3")
-        .setDescription("Third role that will trigger message deletion")
-        .setDescriptionLocalizations({
-          [Locale.French]: "Troisième rôle qui déclenchera la suppression du message",
-          [Locale.SpanishES]: "Tercer rol que activará la eliminación del mensaje",
-          [Locale.German]: "Dritte Rolle, die das Löschen der Nachricht auslöst",
-          [Locale.Polish]: "Trzecia rola, która uruchomi usunięcie wiadomości",
-        })
-        .setRequired(false)
-    )
-    .addRoleOption((option) =>
-      option
-        .setName("role_4")
-        .setDescription("Fourth role that will trigger message deletion")
-        .setDescriptionLocalizations({
-          [Locale.French]: "Quatrième rôle qui déclenchera la suppression du message",
-          [Locale.SpanishES]: "Cuarto rol que activará la eliminación del mensaje",
-          [Locale.German]: "Vierte Rolle, die das Löschen der Nachricht auslöst",
-          [Locale.Polish]: "Czwarta rola, która uruchomi usunięcie wiadomości",
-        })
-        .setRequired(false)
-    )
-    .addRoleOption((option) =>
-      option
-        .setName("role_5")
-        .setDescription("Fifth role that will trigger message deletion")
-        .setDescriptionLocalizations({
-          [Locale.French]: "Cinquième rôle qui déclenchera la suppression du message",
-          [Locale.SpanishES]: "Quinto rol que activará la eliminación del mensaje",
-          [Locale.German]: "Fünfte Rolle, die das Löschen der Nachricht auslöst",
-          [Locale.Polish]: "Piąta rola, która uruchomi usunięcie wiadomości",
-        })
-        .setRequired(false)
-    )
-    .addChannelOption((option) =>
-      option
-        .setName("channel")
-        .setDescription("Channel where deleted messages will be logged (optional)")
-        .setDescriptionLocalizations({
-          [Locale.French]: "Salon où les messages supprimés seront journalisés (optionnel)",
-          [Locale.SpanishES]: "Canal donde se registrarán los mensajes eliminados (opcional)",
-          [Locale.German]: "Kanal, in dem gelöschte Nachrichten protokolliert werden (optional)",
-          [Locale.Polish]: "Kanał, w którym będą rejestrowane usunięte wiadomości (opcjonalnie)",
-        })
-        .addChannelTypes(ChannelType.GuildText)
-        .setRequired(false)
-    ),
+  /*
+new SlashCommandBuilder()
+  .setName("role-used-msg-delete")
+  .setDescription("Delete new messages mentioning a configured role")
+  .setDescriptionLocalizations({
+    [Locale.French]: "Supprimer les nouveaux messages mentionnant un rôle configuré",
+    [Locale.SpanishES]: "Eliminar los nuevos mensajes que mencionan un rol configurado",
+    [Locale.German]: "Neue Nachrichten löschen, die einen konfigurierten Rollen erwähnen",
+    [Locale.Polish]: "Usuń nowe wiadomości wspominające skonfigurowaną rolę",
+  })
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  .addBooleanOption((option) =>
+    option
+      .setName("enabled")
+      .setDescription("Enable or disable message deletion")
+      .setDescriptionLocalizations({
+        [Locale.French]: "Activer ou désactiver la suppression des messages",
+        [Locale.SpanishES]: "Habilitar o deshabilitar la eliminación de mensajes",
+        [Locale.German]: "Löschen von Nachrichten aktivieren oder deaktivieren",
+        [Locale.Polish]: "Włącz lub wyłącz usuwanie wiadomości",
+      })
+      .setRequired(true)
+  )
+  .addRoleOption((option) =>
+    option
+      .setName("role_1")
+      .setDescription("First role that will trigger message deletion")
+      .setDescriptionLocalizations({
+        [Locale.French]: "Premier rôle qui déclenchera la suppression du message",
+        [Locale.SpanishES]: "Primer rol que activará la eliminación del mensaje",
+        [Locale.German]: "Erste Rolle, die das Löschen der Nachricht auslöst",
+        [Locale.Polish]: "Pierwsza rola, która uruchomi usunięcie wiadomości",
+      })
+      .setRequired(false)
+  )
+  .addRoleOption((option) =>
+    option
+      .setName("role_2")
+      .setDescription("Second role that will trigger message deletion")
+      .setDescriptionLocalizations({
+        [Locale.French]: "Deuxième rôle qui déclenchera la suppression du message",
+        [Locale.SpanishES]: "Segundo rol que activará la eliminación del mensaje",
+        [Locale.German]: "Zweite Rolle, die das Löschen der Nachricht auslöst",
+        [Locale.Polish]: "Druga rola, która uruchomi usunięcie wiadomości",
+      })
+      .setRequired(false)
+  )
+  .addRoleOption((option) =>
+    option
+      .setName("role_3")
+      .setDescription("Third role that will trigger message deletion")
+      .setDescriptionLocalizations({
+        [Locale.French]: "Troisième rôle qui déclenchera la suppression du message",
+        [Locale.SpanishES]: "Tercer rol que activará la eliminación del mensaje",
+        [Locale.German]: "Dritte Rolle, die das Löschen der Nachricht auslöst",
+        [Locale.Polish]: "Trzecia rola, która uruchomi usunięcie wiadomości",
+      })
+      .setRequired(false)
+  )
+  .addRoleOption((option) =>
+    option
+      .setName("role_4")
+      .setDescription("Fourth role that will trigger message deletion")
+      .setDescriptionLocalizations({
+        [Locale.French]: "Quatrième rôle qui déclenchera la suppression du message",
+        [Locale.SpanishES]: "Cuarto rol que activará la eliminación del mensaje",
+        [Locale.German]: "Vierte Rolle, die das Löschen der Nachricht auslöst",
+        [Locale.Polish]: "Czwarta rola, która uruchomi usunięcie wiadomości",
+      })
+      .setRequired(false)
+  )
+  .addRoleOption((option) =>
+    option
+      .setName("role_5")
+      .setDescription("Fifth role that will trigger message deletion")
+      .setDescriptionLocalizations({
+        [Locale.French]: "Cinquième rôle qui déclenchera la suppression du message",
+        [Locale.SpanishES]: "Quinto rol que activará la eliminación del mensaje",
+        [Locale.German]: "Fünfte Rolle, die das Löschen der Nachricht auslöst",
+        [Locale.Polish]: "Piąta rola, która uruchomi usunięcie wiadomości",
+      })
+      .setRequired(false)
+  )
+  .addChannelOption((option) =>
+    option
+      .setName("channel")
+      .setDescription("Channel where deleted messages will be logged (optional)")
+      .setDescriptionLocalizations({
+        [Locale.French]: "Salon où les messages supprimés seront journalisés (optionnel)",
+        [Locale.SpanishES]: "Canal donde se registrarán los mensajes eliminados (opcional)",
+        [Locale.German]: "Kanal, in dem gelöschte Nachrichten protokolliert werden (optional)",
+        [Locale.Polish]: "Kanał, w którym będą rejestrowane usunięte wiadomości (opcjonalnie)",
+      })
+      .addChannelTypes(ChannelType.GuildText)
+      .setRequired(false)
+  ),
+*/
   new SlashCommandBuilder()
     .setName("role-category")
     .setDescription("Manage reaction role categories")
@@ -1254,6 +1256,43 @@ export const commands = [
         .setMinValue(1)
         .setAutocomplete(true)
     ),
+  new SlashCommandBuilder()
+    .setName("role-mention-log")
+    .setDescription("Copy every message mentioning a server role into a log channel")
+    .setDescriptionLocalizations({
+      [Locale.French]: "Recopier dans un salon tout message mentionnant un rôle du serveur",
+      [Locale.SpanishES]: "Copiar en un canal todo mensaje que mencione un rol del servidor",
+      [Locale.German]: "Jede Nachricht mit einer Serverrolle in einen Kanal kopieren",
+      [Locale.Polish]: "Kopiuj do kanału każdą wiadomość wspominającą rolę serwera",
+    })
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addBooleanOption((option) =>
+      option
+        .setName("enabled")
+        .setDescription("Enable or disable the role mention log")
+        .setDescriptionLocalizations({
+          [Locale.French]: "Activer ou désactiver le suivi des mentions de rôles",
+          [Locale.SpanishES]: "Activar o desactivar el registro de menciones de roles",
+          [Locale.German]: "Rollen-Erwähnungsprotokoll aktivieren oder deaktivieren",
+          [Locale.Polish]: "Włącz lub wyłącz dziennik wzmianek o rolach",
+        })
+        .setRequired(true)
+    )
+    .addChannelOption((option) =>
+      option
+        .setName("channel")
+        .setDescription("Channel where the messages will be copied")
+        .setDescriptionLocalizations({
+          [Locale.French]: "Salon où les messages seront recopiés",
+          [Locale.SpanishES]: "Canal donde se copiarán los mensajes",
+          [Locale.German]: "Kanal, in den die Nachrichten kopiert werden",
+          [Locale.Polish]: "Kanał, do którego będą kopiowane wiadomości",
+        })
+        .addChannelTypes(ChannelType.GuildText)
+        .setRequired(false)
+    ),
+
+
 
   ...masterPetCommands.map((cmd) => cmd.data),
 ].map((command) => command.toJSON());
@@ -2576,7 +2615,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
         const verifiedRole = interaction.guild!.roles.cache.get(settings.verified_role_id);
         const staffRole = interaction.guild!.roles.cache.get(settings.staff_role_id);
-        const SettingsMsgDeletedFromRoles = await dbValue(getGuildRoleMessageDeleteSettings(interaction.guild!.id)) as GuildRoleMessageDeleteSettingsRow | undefined;
         const notificationSettings = await dbValue(getNewComerNotification(interaction.guild.id)) as NewComerNotificationRow | undefined;
 
         const verifiedRoleDisplay = verifiedRole
@@ -2621,39 +2659,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
               )
               .join("\n\n");
 
-        let roleMsgDeleteText = "";
-
-        if (SettingsMsgDeletedFromRoles) {
-          const enabled = SettingsMsgDeletedFromRoles.enabled;
-
-          const roleIds = [
-            SettingsMsgDeletedFromRoles.role_id1,
-            SettingsMsgDeletedFromRoles.role_id2,
-            SettingsMsgDeletedFromRoles.role_id3,
-            SettingsMsgDeletedFromRoles.role_id4,
-            SettingsMsgDeletedFromRoles.role_id5,
-          ].filter((id): id is string => id !== null);
-
-          const roleDisplays = roleIds.map((id) => {
-            // @everyone a le même ID que le guild
-            if (id === interaction.guild!.id) return "`@everyone`";
-            const role = interaction.guild!.roles.cache.get(id);
-
-            return role ? `<@&${id}>` : msgIn.RoleIntrouvable(id);
-          });
-
-          const rolesLine =
-            roleDisplays.length > 0
-              ? roleDisplays.join(", ")
-              : msgIn.AucunRole;
-
-          const channel_display = SettingsMsgDeletedFromRoles.channel_id
-            ? `<#${SettingsMsgDeletedFromRoles.channel_id}>`
-            : null;
-
-          roleMsgDeleteText = msgIn.AffichageParametrageSuppressionMessageRolesUtilises(enabled, rolesLine, channel_display);
-        }
-
         await interaction.reply({
           content: msgIn.ViewSettings(questionsText,
             verifiedRoleDisplay,
@@ -2663,7 +2668,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
             freeGamesChannel,
             freeGamesSettings?.include_steam === 1,
             freeGamesSettings?.include_epicgames === 1,
-            roleMsgDeleteText,
             blacklistChannel,
             autokickSettings_days),
           flags: MessageFlags.Ephemeral,
@@ -2869,6 +2873,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
 
+      /*
       if (interaction.commandName === "role-used-msg-delete") {
         const member = await interaction.guild!.members.fetch(interaction.user.id);
 
@@ -2927,6 +2932,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
         return;
       }
+      */
 
       if (interaction.commandName === "role-category") {
         const action = interaction.options.getString("action", true);
@@ -3286,7 +3292,44 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
 
+      if (interaction.commandName === "role-mention-log") {
+        const member = await interaction.guild!.members.fetch(interaction.user.id);
 
+        if (!isAdministrator(member, interaction)) {
+          await replyEphemeral(interaction, msgIn.onlyStaffCanUseCommand);
+          return;
+        }
+
+        const enabled = interaction.options.getBoolean("enabled", true);
+        const channel = interaction.options.getChannel("channel");
+
+        const existing = await dbValue(
+          getGuildRoleMentionLogSettings(interaction.guild!.id)
+        ) as GuildRoleMentionLogSettingsRow | null;
+
+        const channelId = channel?.id ?? existing?.channel_id ?? null;
+
+        if (!channelId) {
+          await replyEphemeral(interaction, msgIn.roleMentionLogChannelRequired);
+          return;
+        }
+
+        await dbValue(upsertGuildRoleMentionLogSettings(
+          interaction.guild!.id,
+          enabled,
+          channelId,
+          interaction.user.id,
+          new Date().toISOString()
+        ));
+
+        await replyEphemeral(
+          interaction,
+          enabled
+            ? msgIn.roleMentionLogEnabled(channelId)
+            : msgIn.roleMentionLogDisabled
+        );
+        return;
+      }
 
 
     }
@@ -3643,6 +3686,7 @@ client.on(Events.MessageCreate, async (message) => {
   }
 });
 
+/*
 client.on(Events.MessageCreate, async (message) => {
   if (!message.guild || message.author.bot) return;
 
@@ -3739,6 +3783,7 @@ client.on(Events.MessageCreate, async (message) => {
     console.error("[role-block] Erreur suppression :", error);
   }
 });
+*/
 
 client.on(Events.MessageReactionAdd, async (reaction, user) => {
   if (user.bot) return;
@@ -3827,6 +3872,60 @@ setInterval(async () => {
     console.error("Error while checking expired pending verifications:", error);
   }
 }, 60_000);
+
+client.on(Events.MessageCreate, async (message) => {
+  if (!message.guild || message.author.bot) return;
+
+  // Seulement les rôles du serveur (@everyone / @here ne sont pas dans mentions.roles).
+  // Test fait en premier pour éviter une requête SQL à chaque message.
+  if (message.mentions.roles.size === 0) return;
+
+  try {
+    const settings = await dbValue(
+      getGuildRoleMentionLogSettings(message.guild.id)
+    ) as GuildRoleMentionLogSettingsRow | null;
+
+    if (!settings || !settings.enabled) return;
+
+    // Évite de logger dans le salon de log lui-même
+    if (message.channelId === settings.channel_id) return;
+
+    const logChannel = await message.guild.channels.fetch(settings.channel_id).catch(() => null);
+    if (!logChannel || !logChannel.isTextBased()) return;
+
+    const msgServer = getMessagesServer(normalizeSupportedLocale(message.guild.preferredLocale));
+
+    const rolesText = [...message.mentions.roles.values()]
+      .map((r) => `<@&${r.id}>`)
+      .join(", ");
+
+    const embed = new EmbedBuilder()
+      .setColor(0x5865F2)
+      .setAuthor({
+        name: `${message.author.tag} (${message.author.id})`,
+        iconURL: message.author.displayAvatarURL(),
+      })
+      .setDescription((message.content || msgServer.roleMsgDeleteLogNoTextContent).slice(0, 4096))
+      .addFields(
+        { name: msgServer.roleMsgDeleteLogOriginChannelLabel, value: `<#${message.channelId}>`, inline: true },
+        { name: msgServer.roleMentionLogRolesLabel, value: rolesText.slice(0, 1024), inline: true },
+        { name: msgServer.roleMentionLogLinkLabel, value: message.url }
+      )
+      .setTimestamp(message.createdAt)
+      .setFooter({ text: msgServer.roleMsgDeleteLogFooter(message.id) });
+
+    // Ré-upload des pièces jointes : les URLs d'origine peuvent mourir si le message est supprimé
+    const attachmentUrls = [...message.attachments.values()].map((a) => a.url);
+
+    await (logChannel as TextChannel).send({
+      embeds: [embed],
+      files: attachmentUrls,
+      allowedMentions: { parse: [] }, // aucun ping depuis le log
+    });
+  } catch (error) {
+    console.error("[role-mention-log] Erreur :", error);
+  }
+});
 
 register(client);
 client.login(TOKEN);

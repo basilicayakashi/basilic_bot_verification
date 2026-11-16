@@ -699,6 +699,8 @@ Wyświetla wszystkie kategorie na serwerze, role, które zawierają, oraz inform
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
+    includeItchio: boolean,
+    includeGog: boolean,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Aktualna konfiguracja bota**

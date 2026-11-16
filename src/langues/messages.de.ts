@@ -692,6 +692,8 @@ Zeigt alle Kategorien des Servers, die darin enthaltenen Rollen und ob ihr Panel
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
+    includeItchio: boolean,
+    includeGog: boolean,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Aktuelle Bot-Konfiguration**

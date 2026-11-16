@@ -695,6 +695,8 @@ La plupart des commandes de configuration nécessitent les permissions **Adminis
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
+    includeItchio: boolean,
+    includeGog: boolean,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Configuration actuelle du bot**

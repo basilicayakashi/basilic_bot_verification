@@ -134,6 +134,8 @@ export type MessagesIn = {
         freeGamesChannel: string,
         includeSteam: boolean,
         includeEpicGames: boolean,
+        includeItchio: boolean,
+        includeGog: boolean,
         BlcklistAlertChannel: string,
         autokickSettings_days: number
     ) => string;

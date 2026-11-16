@@ -691,6 +691,8 @@ Muestra todas las categorías del servidor, los roles que contienen y si su pane
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
+    includeItchio: boolean,
+    includeGog: boolean,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Configuración actual del bot**

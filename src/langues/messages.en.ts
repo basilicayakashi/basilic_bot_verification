@@ -691,6 +691,8 @@ Displays all categories on the server, the roles they contain, and whether their
     freeGamesChannel: string,
     includeSteam: boolean,
     includeEpicGames: boolean,
+    includeItchio: boolean,
+    includeGog: boolean,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Current bot configuration**

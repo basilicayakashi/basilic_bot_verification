@@ -1638,28 +1638,42 @@ function buildFreeGameEmbed(game: FreeGameRow): EmbedBuilder {
 async function publishFreeGamesForGuild(guildId: string): Promise<void> {
   const settings = await dbValue(getFreeGamesSettings(guildId)) as any;
 
-  console.log(`[FREEGAMES] settings for ${guildId}:`, settings);
+  let permanentFailure = false;
+  //console.log(`[FREEGAMES] settings for ${guildId}:`, settings);
 
   if (!settings || settings.enabled !== true && settings.enabled !== 1) return;
 
   const channel = await client.channels.fetch(settings.channel_id).catch((error) => {
-    console.error(`[FREEGAMES] cannot fetch channel ${settings.channel_id}:`, error);
+    // 10003 = salon supprimé, 50001 = accès manquant, 50013 = permission manquante
+    if ([10003, 50001, 50013].includes(error?.code)) permanentFailure = true;
+    console.warn(`[FREEGAMES] salon ${settings.channel_id} inaccessible (guild ${guildId}) : code ${error?.code}`);
     return null;
   });
 
   if (!channel || !("send" in channel)) {
-    console.warn(`[FREEGAMES] invalid channel for guild ${guildId}`);
+    if (permanentFailure) {
+      await dbValue(upsertFreeGamesSettings(
+        guildId,
+        settings.channel_id,
+        false, // enabled = false → plus d'erreur toutes les 20 minutes
+        !!settings.include_steam,
+        !!settings.include_epicgames,
+        !!settings.include_itchio,
+        !!settings.include_gog
+      ));
+      console.warn(`[FREEGAMES] publication désactivée pour la guild ${guildId}`);
+    }
     return;
   }
 
   const allGames = await dbValue(getAllFreeGames()) as FreeGameRow[];
-  console.log(`[FREEGAMES] games in db: ${allGames.length}`);
+  //console.log(`[FREEGAMES] games in db: ${allGames.length}`);
 
   const publishedIds = (
     await dbValue(getPublishedFreeGameIdsForGuild(guildId)) as { free_game_id: number }[]
   ).map(r => r.free_game_id);
 
-  console.log(`[FREEGAMES] already published for ${guildId}: ${publishedIds.length}`);
+  //console.log(`[FREEGAMES] already published for ${guildId}: ${publishedIds.length}`);
 
   const games = allGames.filter(game => {
     if (publishedIds.includes(game.id)) return false;
@@ -1670,14 +1684,34 @@ async function publishFreeGamesForGuild(guildId: string): Promise<void> {
     return true;
   });
 
-  console.log(`[FREEGAMES] games to publish for ${guildId}: ${games.length}`);
+  //console.log(`[FREEGAMES] games to publish for ${guildId}: ${games.length}`);
 
   for (const game of games) {
     console.log(`[FREEGAMES] publishing ${game.title} to ${settings.channel_id}`);
 
-    const sentMessage = await channel.send({
-      embeds: [buildFreeGameEmbed(game)]
-    });
+    let sentMessage;
+    try {
+      sentMessage = await channel.send({
+        embeds: [buildFreeGameEmbed(game)]
+      });
+    } catch (error: any) {
+      console.warn(`[FREEGAMES] envoi impossible (guild ${guildId}) : code ${error?.code}`);
+
+      // 50001 = accès manquant, 50013 = permission manquante, 10003 = salon supprimé
+      if ([10003, 50001, 50013].includes(error?.code)) {
+        await dbValue(upsertFreeGamesSettings(
+          guildId,
+          settings.channel_id,
+          false,
+          !!settings.include_steam,
+          !!settings.include_epicgames,
+          !!settings.include_itchio,
+          !!settings.include_gog
+        ));
+        console.warn(`[FREEGAMES] publication désactivée pour la guild ${guildId}`);
+      }
+      return; // inutile d'essayer les autres jeux sur ce serveur
+    }
 
     await dbValue(insertFreeGamePublication(
       guildId,
@@ -1694,8 +1728,11 @@ async function publishFreeGamesForAllGuilds(): Promise<void> {
   console.log(`[FREEGAMES] enabled guilds: ${settingsRows.length}`);
 
   for (const settings of settingsRows) {
-    console.log(`[FREEGAMES] checking guild ${settings.guild_id}`);
-    await publishFreeGamesForGuild(settings.guild_id);
+    try {
+      await publishFreeGamesForGuild(settings.guild_id);
+    } catch (error) {
+      console.error(`[FREEGAMES] erreur pour la guild ${settings.guild_id}:`, error);
+    }
   }
 }
 
@@ -1786,7 +1823,10 @@ async function cleanupExpiredFreeGameMessages(): Promise<void> {
   for (const row of rows) {
     const channel = await client.channels.fetch(row.channel_id).catch(() => null);
 
-    if (!channel || !("messages" in channel)) continue;
+    if (!channel || !("messages" in channel)) {
+      await dbValue(deleteFreeGamePublication(row.guild_id, row.free_game_id));
+      continue;
+    }
 
     const message = await channel.messages.fetch(row.message_id).catch(() => null);
 
@@ -2664,10 +2704,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
             verifiedRoleDisplay,
             staffRoleDisplay,
             settings.verification_timeout_hours,
-            freeGamesSettings?.enabled === 1,
+            freeGamesSettings?.enabled === true,
             freeGamesChannel,
-            freeGamesSettings?.include_steam === 1,
-            freeGamesSettings?.include_epicgames === 1,
+            freeGamesSettings?.include_steam === true,
+            freeGamesSettings?.include_epicgames === true,
+            freeGamesSettings?.include_itchio === false,
+            freeGamesSettings?.include_gog === false,
             blacklistChannel,
             autokickSettings_days),
           flags: MessageFlags.Ephemeral,
@@ -3924,6 +3966,15 @@ client.on(Events.MessageCreate, async (message) => {
     });
   } catch (error) {
     console.error("[role-mention-log] Erreur :", error);
+  }
+});
+
+client.on(Events.GuildDelete, async (guild) => {
+  if (!guild.available) return; // panne Discord, pas une vraie sortie du serveur
+  try {
+    await dbValue(upsertFreeGamesSettings(guild.id, "", false, false, false, false, false));
+  } catch (error) {
+    console.error(`[GuildDelete] erreur pour ${guild.id}:`, error);
   }
 });
 

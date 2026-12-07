@@ -320,7 +320,6 @@ export const commands = [
       [Locale.German]: "Ein Mitglied manuell verifizieren",
       [Locale.Polish]: "Ręcznie zweryfikuj członka",
     })
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addStringOption((option) =>
       option
         .setName("user_id")
@@ -2253,42 +2252,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.commandName === "verify-member") {
         const commandInteraction = interaction as ChatInputCommandInteraction;
 
-        if (!isUsedOnAServer(commandInteraction)) {
-          await commandInteraction.reply({
-            content: msgIn.commandMustBeUsedInServer,
-            flags: MessageFlags.Ephemeral,
-          });
-          return;
-        }
+        // Propriétaire du serveur, admin (permission Administrateur) ou rôle staff configuré.
+        // Même règle que les boutons Valider / Refuser / Blacklister du salon de vérification.
+        const context = await requireStaffOnConfiguredGuild(commandInteraction, msgIn);
+        if (!context) return;
 
+        const guildSettings = context.settings;
         const guild = commandInteraction.guild!;
         const targetUserId = commandInteraction.options.getString("user_id", true);
-
-        const guildSettings = await dbValue(getGuildVerificationSettings(
-          guild.id
-        )) as GuildVerificationSettingsRow | undefined;
-
-        if (!guildSettings) {
-          await commandInteraction.reply({
-            content: msgIn.verificationNotConfigured,
-            flags: MessageFlags.Ephemeral,
-          });
-          return;
-        }
-
-        const staffMember = commandInteraction.member;
-
-        if (
-          !staffMember ||
-          !("roles" in staffMember) ||
-          !staffMember.roles.cache.has(guildSettings.staff_role_id)
-        ) {
-          await commandInteraction.reply({
-            content: msgIn.onlyStaffCanUseCommand,
-            flags: MessageFlags.Ephemeral,
-          });
-          return;
-        }
 
         // 1) Supprimer de pending_verification_submissions
         await dbValue(deletePendingVerificationSubmission(guild.id, targetUserId));
@@ -2699,21 +2670,34 @@ client.on(Events.InteractionCreate, async (interaction) => {
               )
               .join("\n\n");
 
-        await interaction.reply({
-          content: msgIn.ViewSettings(questionsText,
-            verifiedRoleDisplay,
-            staffRoleDisplay,
-            settings.verification_timeout_hours,
-            freeGamesSettings?.enabled === true,
-            freeGamesChannel,
-            freeGamesSettings?.include_steam === true,
-            freeGamesSettings?.include_epicgames === true,
-            freeGamesSettings?.include_itchio === false,
-            freeGamesSettings?.include_gog === false,
-            blacklistChannel,
-            autokickSettings_days),
-          flags: MessageFlags.Ephemeral,
-        });
+        const roleMentionLog = await dbValue(
+          getGuildRoleMentionLogSettings(interaction.guild.id)
+        ) as GuildRoleMentionLogSettingsRow | null;
+
+        const roleMentionLogText = roleMentionLog
+          ? msgIn.viewSettingsRoleMentionLog(roleMentionLog.enabled, roleMentionLog.channel_id)
+          : "";
+
+        const content = msgIn.ViewSettings(questionsText,
+          verifiedRoleDisplay,
+          staffRoleDisplay,
+          settings.verification_timeout_hours,
+          freeGamesSettings?.enabled === true,
+          freeGamesChannel,
+          freeGamesSettings?.include_steam === true,
+          freeGamesSettings?.include_epicgames === true,
+          freeGamesSettings?.include_itchio === true,
+          freeGamesSettings?.include_gog === true,
+          roleMentionLogText,
+          blacklistChannel,
+          autokickSettings_days);
+
+        const chunks = splitMessage(content);
+
+        await replyEphemeral(interaction, chunks[0]);
+        for (let i = 1; i < chunks.length; i++) {
+          await interaction.followUp({ content: chunks[i], flags: MessageFlags.Ephemeral });
+        }
 
         return;
       }
@@ -3728,105 +3712,6 @@ client.on(Events.MessageCreate, async (message) => {
   }
 });
 
-/*
-client.on(Events.MessageCreate, async (message) => {
-  if (!message.guild || message.author.bot) return;
-
-  // Le propriétaire du serveur est exempté
-  if (message.author.id === message.guild.ownerId) return;
-
-  const settings = await dbValue(getGuildRoleMessageDeleteSettings(
-    message.guild.id
-  )) as {
-    enabled: boolean | number;
-    role_id1: string | null;
-    role_id2: string | null;
-    role_id3: string | null;
-    role_id4: string | null;
-    role_id5: string | null;
-    channel_id: string | null;
-  } | undefined;
-
-  if (!settings || settings.enabled !== true && settings.enabled !== 1) return;
-
-  const roleIds = [
-    settings.role_id1,
-    settings.role_id2,
-    settings.role_id3,
-    settings.role_id4,
-    settings.role_id5,
-  ].filter(Boolean) as string[];
-
-  if (roleIds.length === 0) return;
-
-  const mentionsTarget = roleIds.some((roleId) => {
-    const isEveryoneOrHere =
-      roleId === message.guild!.id ||
-      roleId === "everyone";
-
-    return isEveryoneOrHere
-      ? message.mentions.everyone
-      : message.mentions.roles.has(roleId);
-  });
-
-  console.log("[role-block] mentions.everyone:", message.mentions.everyone);
-  console.log("[role-block] mentions.roles:", [...message.mentions.roles.keys()]);
-  console.log("[role-block] roles surveillés:", roleIds);
-  console.log("[role-block] mentionsTarget:", mentionsTarget);
-
-  if (!mentionsTarget) return;
-
-  if (settings.channel_id) {
-    try {
-      const logChannel = await message.guild.channels.fetch(settings.channel_id).catch(() => null);
-
-      if (logChannel && logChannel.isTextBased()) {
-        const logLocale = normalizeSupportedLocale(message.guild.preferredLocale);
-        const msgServer = getMessagesServer(logLocale);
-        const logEmbed = new EmbedBuilder()
-          .setColor(0xED4245)
-          .setAuthor({
-            name: `${message.author.tag} (${message.author.id})`,
-            iconURL: message.author.displayAvatarURL(),
-          })
-          .setDescription(message.content || msgServer.roleMsgDeleteLogNoTextContent)
-          .addFields({ name: msgServer.roleMsgDeleteLogOriginChannelLabel, value: `<#${message.channelId}>` })
-          .setTimestamp(message.createdAt)
-          .setFooter({ text: msgServer.roleMsgDeleteLogFooter(message.id) });
-
-        const attachmentUrls = [...message.attachments.values()].map((a) => a.url);
-
-        await (logChannel as TextChannel).send({
-          embeds: [logEmbed],
-          files: attachmentUrls,
-        });
-      } else {
-        console.log(
-          "[role-block] Salon de log introuvable ou non textuel :",
-          settings.channel_id
-        );
-      }
-    } catch (error) {
-      console.error("[role-block] Erreur lors de la journalisation du message :", error);
-    }
-  }
-
-  if (!message.deletable) {
-    console.log(
-      "[role-block] Message non supprimable — vérifie la permission Gérer les messages."
-    );
-    return;
-  }
-
-  try {
-    await message.delete();
-    console.log("[role-block] Message supprimé :", message.id);
-  } catch (error) {
-    console.error("[role-block] Erreur suppression :", error);
-  }
-});
-*/
-
 client.on(Events.MessageReactionAdd, async (reaction, user) => {
   if (user.bot) return;
   if (reaction.partial) await reaction.fetch();
@@ -3918,9 +3803,7 @@ setInterval(async () => {
 client.on(Events.MessageCreate, async (message) => {
   if (!message.guild || message.author.bot) return;
 
-  // Seulement les rôles du serveur (@everyone / @here ne sont pas dans mentions.roles).
-  // Test fait en premier pour éviter une requête SQL à chaque message.
-  if (message.mentions.roles.size === 0) return;
+  if (message.mentions.roles.size === 0 && !message.mentions.everyone) return;
 
   try {
     const settings = await dbValue(
@@ -3937,9 +3820,20 @@ client.on(Events.MessageCreate, async (message) => {
 
     const msgServer = getMessagesServer(normalizeSupportedLocale(message.guild.preferredLocale));
 
+    const mentioned = [...message.mentions.roles.values()].map((r) => `<@&${r.id}>`);
+
+    if (message.mentions.everyone) {
+      if (message.content.includes("@everyone")) mentioned.push("`@everyone`");
+      if (message.content.includes("@here")) mentioned.push("`@here`");
+    }
+
+    /*
     const rolesText = [...message.mentions.roles.values()]
       .map((r) => `<@&${r.id}>`)
       .join(", ");
+      */
+
+    const rolesText = mentioned.join(", ") || "-";
 
     const embed = new EmbedBuilder()
       .setColor(0x5865F2)

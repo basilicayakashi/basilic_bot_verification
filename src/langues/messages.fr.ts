@@ -241,7 +241,7 @@ Cette commande fournit une vue centralisée de tous les paramètres spécifiques
 
 ---
 
-\`/role-used-msg-delete\` — Supprime automatiquement tout nouveau message qui mentionne l'un des rôles paramétrés. Seul le propriétaire du serveur n'est pas concerné. Utile pour éviter les abus de mentions de masse comme @everyone.
+\`/role-mention-log\` — Recopie dans un salon tout nouveau message qui mentionne un rôle du serveur, @everyone ou @here, afin de garder une trace des messages que leurs auteurs pourraient supprimer ensuite.
 
 ---
 
@@ -273,7 +273,7 @@ Cette commande fournit une vue centralisée de tous les paramètres spécifiques
 
 ---
 
-\`/role-used-msg-delete\` — Supprime automatiquement tout nouveau message qui mentionne l'un des rôles paramétrés. Seul le propriétaire du serveur n'est pas concerné. Utile pour éviter les abus de mentions de masse comme @everyone.
+\`/role-mention-log\` — Recopie dans un salon tout nouveau message qui mentionne un rôle du serveur, @everyone ou @here, afin de garder une trace des messages que leurs auteurs pourraient supprimer ensuite.
 
 🔔 Blacklist Join Notifications
 
@@ -697,6 +697,7 @@ La plupart des commandes de configuration nécessitent les permissions **Adminis
     includeEpicGames: boolean,
     includeItchio: boolean,
     includeGog: boolean,
+    roleMentionLogText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Configuration actuelle du bot**
@@ -712,6 +713,8 @@ La plupart des commandes de configuration nécessitent les permissions **Adminis
 ${autokickSettings_days < 1 ? "Pas de membre qui sera auto-kick en rejoignant le serveur" : `Les membres qui rejoingnent ayant crées leur compte dans les ${autokickSettings_days} derniers jours seront auto kick`}
 
 ${questionsText}
+
+${roleMentionLogText}
  
 ## Jeux gratuits
 

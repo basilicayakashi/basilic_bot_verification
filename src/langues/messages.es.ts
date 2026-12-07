@@ -237,7 +237,7 @@ Este comando proporciona una vista centralizada de toda la configuración espec�
 
 ---
 
-\`/role-used-msg-delete\` — Elimina automáticamente cualquier mensaje nuevo que mencione uno de los roles configurados. Solo el propietario del servidor está exento. Útil para evitar el abuso de menciones masivas como @everyone.
+\`/role-mention-log\` —  Copia en un canal todo mensaje nuevo que mencione un rol del servidor, @everyone o @here, para conservar un registro de los mensajes que sus autores podrían eliminar después.
 
 ---
 
@@ -269,7 +269,7 @@ Este comando proporciona una vista centralizada de todos los ajustes específico
 
 ---
 
-\`/role-used-msg-delete\` — Elimina automáticamente cualquier mensaje nuevo que mencione uno de los roles configurados. El propietario del servidor es el único que no se ve afectado. Resulta útil para evitar abusos de menciones masivas como @everyone.
+\`/role-mention-log\` —  Copia en un canal todo mensaje nuevo que mencione un rol del servidor, @everyone o @here, para conservar un registro de los mensajes que sus autores podrían eliminar después.
 
 🔔 Notificaciones de Miembros en Lista Negra
 
@@ -693,6 +693,7 @@ Muestra todas las categorías del servidor, los roles que contienen y si su pane
     includeEpicGames: boolean,
     includeItchio: boolean,
     includeGog: boolean,
+    roleMentionLogText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Configuración actual del bot**
@@ -708,6 +709,8 @@ Muestra todas las categorías del servidor, los roles que contienen y si su pane
 ${autokickSettings_days < 1 ? "Ningún miembro será expulsado automáticamente al unirse al servidor" : `Los miembros que se unan con una cuenta creada en los últimos ${autokickSettings_days} días serán expulsados automáticamente`}
 
 ${questionsText}
+
+${roleMentionLogText}
  
 ## Juegos gratuitos
 

@@ -136,6 +136,7 @@ export type MessagesIn = {
         includeEpicGames: boolean,
         includeItchio: boolean,
         includeGog: boolean,
+        roleMentionLogText: string,
         BlcklistAlertChannel: string,
         autokickSettings_days: number
     ) => string;

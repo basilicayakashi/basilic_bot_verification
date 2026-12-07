@@ -237,7 +237,7 @@ This command provides a centralized overview of all server-specific settings man
 
 ---
 
-\`/role-used-msg-delete\` — Automatically deletes any new message that mentions one of the configured roles. Only the server owner is exempt. Useful to prevent abuse of mass mentions such as @everyone.
+\`/role-mention-log\` — Copies every new message that mentions a server role, @everyone or @here into a log channel, so you keep a trace of messages even if their authors delete them later.
 
 ---
 
@@ -269,7 +269,7 @@ This command provides a centralized overview of all server-specific settings.
 
 ---
 
-\`/role-used-msg-delete\` — Automatically deletes any new message mentioning one of the configured roles. The server owner is exempt from this rule. Useful for preventing mass mention abuse such as @everyone.
+\`/role-mention-log\` — Copies every new message that mentions a server role, @everyone or @here into a log channel, so you keep a trace of messages even if their authors delete them later.
 
 🔔 Blacklist Join Notifications
 
@@ -693,6 +693,7 @@ Displays all categories on the server, the roles they contain, and whether their
     includeEpicGames: boolean,
     includeItchio: boolean,
     includeGog: boolean,
+    roleMentionLogText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Current bot configuration**
@@ -708,6 +709,8 @@ Displays all categories on the server, the roles they contain, and whether their
 ${autokickSettings_days < 1 ? "No members will be auto-kicked when joining the server" : `Members who join with an account created within the last ${autokickSettings_days} days will be auto-kicked`}
 
 ${questionsText}
+
+${roleMentionLogText}
 
 ## Free games
 

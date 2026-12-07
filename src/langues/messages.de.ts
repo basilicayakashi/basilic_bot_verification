@@ -237,7 +237,7 @@ Dieser Befehl bietet eine zentrale Übersicht über alle serverspezifischen Eins
 
 ---
 
-\`/role-used-msg-delete\` — Löscht automatisch jede neue Nachricht, die eine der konfigurierten Rollen erwähnt. Nur der Serverinhaber ist ausgenommen. Nützlich, um den Missbrauch von Massenerwähnungen wie @everyone zu verhindern.
+\`/role-mention-log\` — Kopiert jede neue Nachricht, die eine Serverrolle, @everyone oder @here erwähnt, in einen Protokollkanal, damit sie auch dann nachvollziehbar bleibt, wenn der Autor sie später löscht.
 
 ---
 
@@ -269,7 +269,7 @@ Dieser Befehl bietet eine zentrale Übersicht über alle serverspezifischen Eins
 
 ---
 
-\`/role-used-msg-delete\` — Löscht automatisch jede neue Nachricht, die eine der konfigurierten Rollen erwähnt. Der Serverbesitzer ist von dieser Regel ausgenommen. Dies ist nützlich, um Missbrauch durch Massen-Erwähnungen wie @everyone zu verhindern.
+\`/role-mention-log\` — Kopiert jede neue Nachricht, die eine Serverrolle, @everyone oder @here erwähnt, in einen Protokollkanal, damit sie auch dann nachvollziehbar bleibt, wenn der Autor sie später löscht.
 
 🔔 Benachrichtigungen über Blacklist-Mitglieder
 
@@ -694,6 +694,7 @@ Zeigt alle Kategorien des Servers, die darin enthaltenen Rollen und ob ihr Panel
     includeEpicGames: boolean,
     includeItchio: boolean,
     includeGog: boolean,
+    roleMentionLogText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Aktuelle Bot-Konfiguration**
@@ -709,6 +710,8 @@ Zeigt alle Kategorien des Servers, die darin enthaltenen Rollen und ob ihr Panel
 ${autokickSettings_days < 1 ? "Beim Beitreten werden keine Mitglieder automatisch gekickt" : `Mitglieder, die beitreten und deren Konto innerhalb der letzten ${autokickSettings_days} Tage erstellt wurde, werden automatisch gekickt`}
 
 ${questionsText}
+
+${roleMentionLogText}
 
 ## Kostenlose Spiele
 

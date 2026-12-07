@@ -237,7 +237,7 @@ Ta komenda zapewnia scentralizowany widok wszystkich ustawień serwera zarządza
 
 ---
 
-\`/role-used-msg-delete\` — Automatycznie usuwa każdą nową wiadomość, która wspomina jedną ze skonfigurowanych ról. Tylko właściciel serwera jest zwolniony z tej reguły. Przydatne do zapobiegania nadużywaniu masowych wzmianek, takich jak @everyone.
+\`/role-mention-log\` — Kopiuje do kanału dziennika każdą nową wiadomość wspominającą rolę serwera, @everyone lub @here, aby zachować ślad wiadomości, które autorzy mogą później usunąć.
 
 ---
 
@@ -269,7 +269,7 @@ Ta komenda zapewnia scentralizowany podgląd wszystkich ustawień specyficznych 
 
 ---
 
-\`/role-used-msg-delete\` — Automatycznie usuwa każdą nową wiadomość zawierającą wzmiankę o jednej ze skonfigurowanych ról. Właściciel serwera nie podlega temu ograniczeniu. Funkcja ta jest przydatna do zapobiegania nadużyciom związanym z masowymi wzmiankami, takimi jak @everyone.
+\`/role-mention-log\` — Kopiuje do kanału dziennika każdą nową wiadomość wspominającą rolę serwera, @everyone lub @here, aby zachować ślad wiadomości, które autorzy mogą później usunąć.
 
 🔔 Powiadomienia o Czarnych Listach
 
@@ -701,6 +701,7 @@ Wyświetla wszystkie kategorie na serwerze, role, które zawierają, oraz inform
     includeEpicGames: boolean,
     includeItchio: boolean,
     includeGog: boolean,
+    roleMentionLogText: string,
     BlcklistAlertChannel: string,
     autokickSettings_days: number
   ) => `**Aktualna konfiguracja bota**
@@ -716,6 +717,8 @@ Wyświetla wszystkie kategorie na serwerze, role, które zawierają, oraz inform
 ${autokickSettings_days < 1 ? "Żaden członek nie będzie automatycznie wyrzucany podczas dołączania do serwera" : `Członkowie, którzy dołączą z kontem utworzonym w ciągu ostatnich ${autokickSettings_days} dni, zostaną automatycznie wyrzuceni`}
 
 ${questionsText}
+
+${roleMentionLogText}
   
 ## Darmowe gry
 

@@ -12,7 +12,6 @@ import {
   PermissionFlagsBits,
 } from "discord.js";
 
-// ✅ CORRECT
 import {
   deletePendingVerificationSubmission,
   getBlacklistedUser,
@@ -408,6 +407,7 @@ export async function handleVerificationButtons({
               PermissionFlagsBits.SendMessages,
               PermissionFlagsBits.ReadMessageHistory,
               PermissionFlagsBits.AttachFiles,
+              PermissionFlagsBits.ManageChannels,
             ],
           },
           {
@@ -719,6 +719,8 @@ export async function handleVerificationModals({
               PermissionFlagsBits.ViewChannel,
               PermissionFlagsBits.SendMessages,
               PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.ManageChannels,
+              PermissionFlagsBits.MentionEveryone,
             ],
           },
           {

@@ -830,7 +830,7 @@ Si tu mets 0 jour, la fonctionnalité d’auto kick est désactivée`,
 
 const fr_out: MessagesOut = {
   YourVerifiedStatusRestored: (guild_name: string) => `Bonjour, votre statut vérifié sur **${guild_name}** a été automatiquement restauré`,
-  YourVerifiedStatusAccepted: (guild_name: string) => `Bonjour, votre vérification sur **${guild_name}** a été acceptée. Le rôle @verified vous a été attribué`,
+  YourVerifiedStatusAccepted: (guild_name: string, verified_role: string) => `Bonjour, votre vérification sur **${guild_name}** a été acceptée. Le rôle @${verified_role} vous a été attribué`,
   YourVerifiedStatusDenied: (guild_name: string) => `Bonjour, votre demande de vérification sur **${guild_name}** a été refusée`,
   YourVerifiedStatusDeniedAndBlackedListed: (guild_name: string) => `Bonjour, votre demande de vérification sur **${guild_name}** a été refusée et votre compte a été blacklisté`,
   MsgBlacklisted: (guild_name: string) => `Bonjour, vous êtes blacklisté et ne pouvez pas rejoindre **${guild_name}**`,

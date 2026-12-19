@@ -833,11 +833,11 @@ Ustawienie 0 dni oznacza, że funkcja auto kick jest wyłączona`,
 };
 
 const pl_out: MessagesOut = {
-  YourVerifiedStatusRestored: (g: string) => `Twoja weryfikacja na **${g}** została przywrócona`,
-  YourVerifiedStatusAccepted: (g: string) => `Twoja weryfikacja na **${g}** została zaakceptowana`,
-  YourVerifiedStatusDenied: (g: string) => `Twoja weryfikacja na **${g}** została odrzucona`,
-  YourVerifiedStatusDeniedAndBlackedListed: (g: string) => `Twoja weryfikacja na **${g}** została odrzucona i zostałeś zbanowany`,
-  MsgBlacklisted: (g: string) => `Jesteś na blacklist i nie możesz dołączyć do **${g}**`,
+  YourVerifiedStatusRestored: (guild_name: string) => `Twoja weryfikacja na **${guild_name}** została przywrócona`,
+  YourVerifiedStatusAccepted: (guild_name: string, verified_role: string) => `Cześć, Twoja weryfikacja na serwerze **${guild_name}** została zaakceptowana. Przypisano Ci rolę @${verified_role}`,
+  YourVerifiedStatusDenied: (guild_name: string) => `Twoja weryfikacja na **${guild_name}** została odrzucona`,
+  YourVerifiedStatusDeniedAndBlackedListed: (guild_name: string) => `Twoja weryfikacja na **${guild_name}** została odrzucona i zostałeś zbanowany`,
+  MsgBlacklisted: (guild_name: string) => `Jesteś na blacklist i nie możesz dołączyć do **${guild_name}**`,
   YourVerifiedStatusDeniedAndBlackedListedWithReason: (guildName: string, reason: string) => `❌ Twoja prośba o weryfikację na serwerze ${guildName} została odrzucona i zostałeś dodany do czarnej listy.\nPowód: ${reason}`,
   YourVerifiedStatusDeniedWithReason: (guildName: string, reason: string) => `❌ Twoja prośba o weryfikację na serwerze ${guildName} została odrzucona.\nPowód: ${reason}`,
   verificationTimeoutDM: (guildName: string) => `Zostałeś wyrzucony z serwera **${guildName}**, ponieważ nie ukończyłeś weryfikacji na czas`,

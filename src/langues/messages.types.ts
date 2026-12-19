@@ -206,7 +206,7 @@ export type MessagesIn = {
 
 export type MessagesOut = {
     YourVerifiedStatusRestored: (guild_name: string) => string;
-    YourVerifiedStatusAccepted: (guild_name: string) => string;
+    YourVerifiedStatusAccepted: (guild_name: string, verified_role: string) => string;
     YourVerifiedStatusDenied: (guild_name: string) => string;
     YourVerifiedStatusDeniedAndBlackedListed: (guild_name: string) => string;
     MsgBlacklisted: (guild_name: string) => string;

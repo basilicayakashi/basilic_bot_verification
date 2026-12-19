@@ -827,7 +827,7 @@ Wenn du 0 Tage einstellst, ist die Auto-Kick-Funktion deaktiviert`,
 
 const de_out: MessagesOut = {
   YourVerifiedStatusRestored: (guild_name: string) => `Hallo, dein verifizierter Status auf **${guild_name}** wurde automatisch wiederhergestellt`,
-  YourVerifiedStatusAccepted: (guild_name: string) => `Hallo, deine Verifizierung auf **${guild_name}** wurde akzeptiert. Die Rolle @verified wurde dir zugewiesen`,
+  YourVerifiedStatusAccepted: (guild_name: string, verified_role: string) => `Hallo, deine Verifizierung auf **${guild_name}** wurde akzeptiert. Die Rolle @${verified_role} wurde dir zugewiesen`,
   YourVerifiedStatusDenied: (guild_name: string) => `Hallo, deine Verifizierungsanfrage auf **${guild_name}** wurde abgelehnt`,
   YourVerifiedStatusDeniedAndBlackedListed: (guild_name: string) => `Hallo, deine Verifizierungsanfrage auf **${guild_name}** wurde abgelehnt und dein Konto wurde auf die Blacklist gesetzt`,
   MsgBlacklisted: (guild_name: string) => `Hallo, du bist auf der Blacklist und kannst **${guild_name}** nicht beitreten`,

@@ -346,7 +346,16 @@ export async function handleVerificationButtons({
       }
 
       try {
-        await targetMember.send(msgOut.YourVerifiedStatusAccepted(interaction.guild.name));
+        
+        const verifiedRole =
+          interaction.guild.roles.cache.get(guildSettings.verified_role_id) ??
+          (await interaction.guild.roles
+            .fetch(guildSettings.verified_role_id)
+            .catch(() => null));
+
+        const verifiedRoleName = verifiedRole?.name ?? guildSettings.verified_role_id;
+
+        await targetMember.send(msgOut.YourVerifiedStatusAccepted(interaction.guild.name, verifiedRoleName));
       } catch { }
 
       // On édite le message directement (pas besoin du token d'interaction pour ça)

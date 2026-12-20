@@ -126,6 +126,13 @@ import {
   startReminderScheduler,
 } from "./reminders/reminders.js";
 
+import {
+  initSupport,
+  supportCommand,
+  handleSupportInteraction,
+  handleSupportPrefixCommand,
+} from "./support/support.js";
+
 function dbValue<T>(observable: import("rxjs").Observable<T>): Promise<T> {
   return firstValueFrom(observable);
 }
@@ -1291,7 +1298,7 @@ new SlashCommandBuilder()
         .setRequired(false)
     ),
 
-
+    supportCommand,
 
   ...masterPetCommands.map((cmd) => cmd.data),
 ].map((command) => command.toJSON());
@@ -1864,6 +1871,9 @@ async function cleanupOrphanFreeGameMessages(): Promise<void> {
 
 export function register(client: Client) {
   client.on(Events.MessageCreate, async (message: Message) => {
+    // Commandes cachées !support (serveur de support + rôle @support uniquement)
+    if (await handleSupportPrefixCommand(message)) return;
+
     register_jail(message);
     register_bonk(message);
   });
@@ -1878,6 +1888,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   try {
     await dbValue(initDb());
     console.log("✅ Base PostgreSQL initialisée");
+    initSupport();
   } catch (error) {
     console.error("❌ Erreur initialisation PostgreSQL :", error);
     process.exit(1);
@@ -1929,6 +1940,10 @@ client.once(Events.ClientReady, async (readyClient) => {
 // =========================
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    // Support : en premier, sinon le bloc générique isModalSubmit() plus bas
+    // traiterait les modals du support comme des modals de vérification
+    if (await handleSupportInteraction(interaction)) return;
+
     const verificationDeps = {
       client,
       getVerifiedUserStmt,

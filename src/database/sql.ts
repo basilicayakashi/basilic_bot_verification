@@ -323,6 +323,30 @@ export function initDb(): Observable<void> {
     updated_by TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
   )`,
+
+  `CREATE TABLE IF NOT EXISTS support_config (
+    guild_id          TEXT PRIMARY KEY,
+    panel_channel_id  TEXT        NOT NULL,
+    panel_message_id  TEXT        NOT NULL,
+    created_by        TEXT        NOT NULL,
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS support_tickets (
+    id                    SERIAL PRIMARY KEY,
+    guild_id              TEXT        NOT NULL,
+    guild_name            TEXT        NOT NULL,
+    user_id               TEXT        NOT NULL,
+    user_tag              TEXT        NOT NULL,
+    subject               TEXT        NOT NULL,
+    description           TEXT        NOT NULL,
+    requester_channel_id  TEXT,
+    support_channel_id    TEXT,
+    support_message_id    TEXT,
+    status                TEXT        NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    closed_at             TIMESTAMPTZ,
+    closed_by             TEXT
+  )`,
   ];
 
   return from(
@@ -1292,6 +1316,110 @@ export function upsertGuildRoleMentionLogSettings(
 }
 
 // ---------------------------------------------------------------------------
+// support_config / support_tickets
+// ---------------------------------------------------------------------------
+
+export function getSupportConfig(guildId: string): Observable<SupportConfigRow | null> {
+  return queryOne<SupportConfigRow>(
+    "SELECT * FROM support_config WHERE guild_id = $1",
+    [guildId]
+  );
+}
+
+export function upsertSupportConfig(
+  guildId: string,
+  panelChannelId: string,
+  panelMessageId: string,
+  createdBy: string
+): Observable<void> {
+  return execute(
+    `INSERT INTO support_config (guild_id, panel_channel_id, panel_message_id, created_by, updated_at)
+     VALUES ($1, $2, $3, $4, NOW())
+     ON CONFLICT (guild_id) DO UPDATE SET
+       panel_channel_id = EXCLUDED.panel_channel_id,
+       panel_message_id = EXCLUDED.panel_message_id,
+       created_by       = EXCLUDED.created_by,
+       updated_at       = NOW()`,
+    [guildId, panelChannelId, panelMessageId, createdBy]
+  );
+}
+
+export function insertSupportTicket(
+  guildId: string,
+  guildName: string,
+  userId: string,
+  userTag: string,
+  subject: string,
+  description: string
+): Observable<SupportTicketRow> {
+  return queryOne<SupportTicketRow>(
+    `INSERT INTO support_tickets (guild_id, guild_name, user_id, user_tag, subject, description)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING *`,
+    [guildId, guildName, userId, userTag, subject, description]
+  ).pipe(map((row) => row!));
+}
+
+export function getSupportTicket(id: number): Observable<SupportTicketRow | null> {
+  return queryOne<SupportTicketRow>(
+    "SELECT * FROM support_tickets WHERE id = $1",
+    [id]
+  );
+}
+
+/** Ticket encore ouvert créé par ce membre sur ce serveur */
+export function getOpenSupportTicketByRequester(guildId: string, userId: string): Observable<SupportTicketRow | null> {
+  return queryOne<SupportTicketRow>(
+    `SELECT * FROM support_tickets
+     WHERE guild_id = $1 AND user_id = $2 AND status = 'open'
+     ORDER BY id DESC LIMIT 1`,
+    [guildId, userId]
+  );
+}
+
+export function updateSupportTicketChannels(
+  id: number,
+  requesterChannelId: string,
+  supportChannelId: string,
+  supportMessageId: string
+): Observable<void> {
+  return execute(
+    `UPDATE support_tickets
+     SET requester_channel_id = $2, support_channel_id = $3, support_message_id = $4
+     WHERE id = $1`,
+    [id, requesterChannelId, supportChannelId, supportMessageId]
+  );
+}
+
+/** Clôture atomique : renvoie null si le ticket était déjà clôturé (anti double-clic) */
+export function closeSupportTicket(id: number, closedBy: string): Observable<SupportTicketRow | null> {
+  return queryOne<SupportTicketRow>(
+    `UPDATE support_tickets
+     SET status = 'closed', closed_at = NOW(), closed_by = $2
+     WHERE id = $1 AND status = 'open'
+     RETURNING *`,
+    [id, closedBy]
+  );
+}
+
+export function deleteSupportTicket(id: number): Observable<void> {
+  return execute("DELETE FROM support_tickets WHERE id = $1", [id]);
+}
+
+export function getSupportTicketBySupportChannel(channelId: string): Observable<SupportTicketRow | null> {
+  return queryOne<SupportTicketRow>(
+    "SELECT * FROM support_tickets WHERE support_channel_id = $1",
+    [channelId]
+  );
+}
+
+export function listOpenSupportTickets(): Observable<SupportTicketRow[]> {
+  return query<SupportTicketRow>(
+    "SELECT * FROM support_tickets WHERE status = 'open' ORDER BY id ASC"
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
@@ -1481,4 +1609,29 @@ export type GuildRoleMentionLogSettingsRow = {
   channel_id: string;
   updated_by: string;
   updated_at: string;
+};
+
+export type SupportConfigRow = {
+  guild_id: string;
+  panel_channel_id: string;
+  panel_message_id: string;
+  created_by: string;
+  updated_at: string;
+};
+
+export type SupportTicketRow = {
+  id: number;
+  guild_id: string;
+  guild_name: string;
+  user_id: string;
+  user_tag: string;
+  subject: string;
+  description: string;
+  requester_channel_id: string | null;
+  support_channel_id: string | null;
+  support_message_id: string | null;
+  status: 'open' | 'closed';
+  created_at: string;
+  closed_at: string | null;
+  closed_by: string | null;
 };

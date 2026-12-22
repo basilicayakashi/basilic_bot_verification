@@ -188,6 +188,8 @@ const T = {
   categorySaved: (c: string) => `✅ New tickets will be created in ${c}.\nTickets that are already open stay where they are.`,
   categoryAdminOnly: '❌ You need the "Manage Channels" permission to change the category.',
   bannedGuild: '❌ This server is not allowed to use this bot.',
+  requesterMessageAuthor: (who: string) => `💬 ${who}`,
+  relayFailed: '⚠️ Your message could not be forwarded to the support team. Please try again later.',
 } as const;
 
 // ─────────────────────────────────────────────────────────────
@@ -271,12 +273,12 @@ async function done(p: Promise<unknown>): Promise<true> {
 // ─────────────────────────────────────────────────────────────
 
 const REQUIRED_PERMS: [bigint, string][] = [
-  [PermissionFlagsBits.ViewChannel, 'Voir les salons'],
-  [PermissionFlagsBits.SendMessages, 'Envoyer des messages'],
-  [PermissionFlagsBits.EmbedLinks, 'Intégrer des liens'],
-  [PermissionFlagsBits.AttachFiles, 'Joindre des fichiers'],
-  [PermissionFlagsBits.ManageChannels, 'Gérer les salons'],
-  [PermissionFlagsBits.ManageRoles, 'Gérer les permissions'],
+  [PermissionFlagsBits.ViewChannel, 'View Channels'],
+  [PermissionFlagsBits.SendMessages, 'Send Messages'],
+  [PermissionFlagsBits.EmbedLinks, 'Embed Links'],
+  [PermissionFlagsBits.AttachFiles, 'Attach Files'],
+  [PermissionFlagsBits.ManageChannels, 'Manage Channels'],
+  [PermissionFlagsBits.ManageRoles, 'Manage Permissions'],
 ];
 
 async function handleInit(i: ChatInputCommandInteraction): Promise<void> {
@@ -363,6 +365,7 @@ async function handleOpenButton(i: ButtonInteraction): Promise<void> {
     }
     // Salon supprimé à la main → on libère le ticket fantôme
     await firstValueFrom(closeSupportTicket(existing.id, 'system'));
+    if (existing.requester_channel_id) openRequesterChannels.delete(existing.requester_channel_id);
   }
 
   await i.showModal(
@@ -487,6 +490,7 @@ async function handleNewTicketSubmit(i: ModalSubmitInteraction): Promise<void> {
             PermissionFlagsBits.ReadMessageHistory,
             PermissionFlagsBits.EmbedLinks,
             PermissionFlagsBits.AttachFiles,
+            PermissionFlagsBits.AddReactions,
           ],
         },
       ],
@@ -550,6 +554,7 @@ async function handleNewTicketSubmit(i: ModalSubmitInteraction): Promise<void> {
     await firstValueFrom(
       updateSupportTicketChannels(ticket.id, requesterChannel.id, supportChannel.id, supportMessage.id),
     );
+    openRequesterChannels.set(requesterChannel.id, ticket.id);
 
     await i.editReply(
       T.ticketCreated(requesterChannel.toString()) + (ignored > 0 ? T.ignoredFiles(ignored) : ''),
@@ -734,6 +739,7 @@ async function handleCloseButton(i: ButtonInteraction): Promise<void> {
 async function closeTicket(client: Client, ticketId: number, closedById: string, closedByLabel: string): Promise<boolean> {
   const ticket = await firstValueFrom(closeSupportTicket(ticketId, closedById));
   if (!ticket) return false;
+  if (ticket.requester_channel_id) openRequesterChannels.delete(ticket.requester_channel_id);
 
   // Côté demandeur : message + salon passé en lecture seule
   const requesterChannel = await fetchTextChannel(client, ticket.guild_id, ticket.requester_channel_id);
@@ -850,6 +856,87 @@ async function prefixClose(message: Message<true>, arg: string | undefined, clos
 }
 
 // ─────────────────────────────────────────────────────────────
+// 7) Messages du demandeur → relayés dans le salon du support
+// ─────────────────────────────────────────────────────────────
+
+/** Salons demandeur des tickets ouverts → id du ticket (évite une requête SQL par message). */
+const openRequesterChannels = new Map<string, number>();
+let openChannelsLoaded: Promise<void> | null = null;
+
+function ensureOpenChannelsLoaded(): Promise<void> {
+  if (!openChannelsLoaded) {
+    openChannelsLoaded = firstValueFrom(listOpenSupportTickets())
+      .then((tickets) => {
+        for (const t of tickets) {
+          if (t.requester_channel_id) openRequesterChannels.set(t.requester_channel_id, t.id);
+        }
+      })
+      .catch((err) => {
+        openChannelsLoaded = null; // on réessaiera au prochain message
+        throw err;
+      });
+  }
+  return openChannelsLoaded;
+}
+
+/**
+ * À appeler dans MessageCreate. Si le message est écrit dans le salon d'un ticket ouvert
+ * côté demandeur, il est recopié dans le salon du support. Retourne true dans ce cas.
+ */
+export async function handleSupportTicketMessage(message: Message): Promise<boolean> {
+  if (message.author.bot || !message.inGuild()) return false;
+
+  try {
+    await ensureOpenChannelsLoaded();
+  } catch (err) {
+    console.error('[support] Chargement des tickets ouverts impossible', err);
+    return false;
+  }
+
+  const ticketId = openRequesterChannels.get(message.channelId);
+  if (ticketId === undefined) return false;
+
+  try {
+    const ticket = await firstValueFrom(getSupportTicket(ticketId));
+    if (!ticket || ticket.status !== 'open') {
+      openRequesterChannels.delete(message.channelId);
+      return true;
+    }
+
+    const supportChannel = await fetchTextChannel(message.client, SUPPORT_GUILD_ID, ticket.support_channel_id);
+    if (!supportChannel) throw new Error(`Salon support introuvable pour le ticket #${ticket.id}`);
+
+    // Pièces jointes ré-uploadées (les liens d'origine expirent)
+    const files = [...message.attachments.values()]
+      .filter((a) => a.size <= MAX_IMAGE_BYTES)
+      .slice(0, 10)
+      .map((a) => ({ attachment: a.url, name: a.name }));
+
+    const embed = new EmbedBuilder()
+      .setColor(COLORS.open)
+      .setAuthor({
+        name: T.requesterMessageAuthor(`${message.author.username} (${message.author.id})`),
+        iconURL: message.author.displayAvatarURL(),
+      })
+      .setFooter({ text: `Ticket #${ticketNumber(ticket.id)}` })
+      .setTimestamp(message.createdAt);
+    if (message.content) embed.setDescription(message.content.slice(0, 4096));
+
+    // Message vide (sticker seul, pièces jointes trop lourdes…) : rien à relayer
+    if (!message.content && files.length === 0) return true;
+
+    await supportChannel.send({ embeds: [embed], files, allowedMentions: { parse: [] } });
+
+    // Accusé de réception discret pour le demandeur
+    await message.react('📨').catch(() => null);
+  } catch (err) {
+    console.error('[support] Relais du message demandeur échoué', err);
+    await message.reply(T.relayFailed).catch(() => null);
+  }
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
 // Utilitaires
 // ─────────────────────────────────────────────────────────────
 
@@ -865,7 +952,7 @@ function slug(s: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 20) || 'membre'
+      .slice(0, 20) || 'member'
   );
 }
 

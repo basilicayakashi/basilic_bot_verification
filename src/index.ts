@@ -131,6 +131,7 @@ import {
   supportCommand,
   handleSupportInteraction,
   handleSupportPrefixCommand,
+  handleSupportTicketMessage,
 } from "./support/support.js";
 
 function dbValue<T>(observable: import("rxjs").Observable<T>): Promise<T> {
@@ -1873,6 +1874,7 @@ export function register(client: Client) {
   client.on(Events.MessageCreate, async (message: Message) => {
     // Commandes cachées !support (serveur de support + rôle @support uniquement)
     if (await handleSupportPrefixCommand(message)) return;
+    if (await handleSupportTicketMessage(message)) return; 
 
     register_jail(message);
     register_bonk(message);

@@ -76,6 +76,7 @@ const ID = {
 } as const;
 
 // Textes FR — à brancher sur ton messages.types.ts pour les 5 langues
+/*
 const T = {
   ownerOnly: '❌ Seul le propriétaire du serveur peut initialiser le support.',
   missingPerms: (p: string[]) => `❌ Il me manque ces permissions : ${p.join(', ')}`,
@@ -123,6 +124,70 @@ const T = {
     '`!support close [numéro]` — clôturer un ticket (sans numéro : celui du salon courant)\n' +
     '`!support help` — cette aide',
   bannedGuild: '❌ Ce serveur n’est pas autorisé à utiliser ce bot.',
+} as const;
+*/
+
+const T = {
+  ownerOnly: '❌ Only the server owner can set up support.',
+  missingPerms: (p: string[]) => `❌ I'm missing these permissions: ${p.join(', ')}`,
+  initDone: (ch: string) => `✅ Support has been set up in ${ch}.`,
+  panelTitle: '🎫 Support',
+  panelText:
+    'Need help? Click the button below to open a request.\n' +
+    'A private channel will be created so you can follow your request with our team.',
+  panelButton: 'New request',
+  modalTitle: 'New support request',
+  subjectLabel: 'Subject',
+  subjectDesc: 'A short summary of your request',
+  descriptionLabel: 'Detailed description',
+  descriptionDesc: 'Describe your issue as precisely as possible',
+  img1Label: 'Image 1 (optional)',
+  img2Label: 'Image 2 (optional)',
+  imgDesc: 'A screenshot or any useful image',
+  notConfigured: '❌ Support is not set up on this server.',
+  supportUnavailable: '❌ The support service is temporarily unavailable.',
+  alreadyOpen: (ch: string) => `ℹ️ You already have an open request: ${ch}`,
+  processing: '⏳ Your request is already being created…',
+  ticketCreated: (ch: string) => `✅ Your request has been created: ${ch}`,
+  ignoredFiles: (n: number) => `\n⚠️ ${n} file(s) ignored (images only, 10 MB max).`,
+  genericError: '❌ Something went wrong, please try again later.',
+  staffOnly: '❌ Support team only.',
+  ticketNotFound: '❌ Ticket not found.',
+  ticketClosed: 'ℹ️ This ticket is already closed.',
+  replyModalTitle: (n: string) => `Reply to ticket #${n}`,
+  replyLabel: 'Reply',
+  replySent: '✅ Reply sent to the requester.',
+  requesterChannelGone: "❌ The requester's channel could not be found (deleted?).",
+  staffTeam: 'Support team',
+  replySentBy: (who: string) => `↪️ Reply sent by ${who}`,
+  requesterFooter: 'Your request has been sent to the support team. You will receive the answer here.',
+  closedByStaff: (who: string) => `🔒 Ticket closed by ${who}.`,
+  closedForUser: '🔒 This request has been closed by the support team. Thank you!',
+  fieldServer: 'Server',
+  fieldRequester: 'Requester',
+  fieldStatus: 'Status',
+  statusOpen: '🟢 Open',
+  statusClosed: '🔒 Closed',
+  replyButton: 'Reply',
+  closeButton: 'Close',
+  closedDone: (n: string) => `✅ Ticket #${n} closed.`,
+  ticketNotFoundOrClosed: '❌ Ticket not found or already closed.',
+  noOpenTickets: '✅ No open tickets.',
+  openTicketsTitle: (n: number) => `🎫 Open tickets (${n})`,
+  prefixCloseUsage: 'Usage: `!support close <number>` (or without a number, inside the ticket channel).',
+  prefixHelp:
+    '**Support commands**\n' +
+    '`!support list` — open tickets\n' +
+    '`!support close [number]` — close a ticket (no number: the one in the current channel)\n' +
+    '`!support category [id]` — show or set the category for new tickets\n' +
+    '`!support help` — this help',
+  categoryCurrent: (c: string) => `📁 Category for new tickets: ${c}\nTo change it: \`!support category <category id>\``,
+  categoryNone: '⚠️ No category configured. Use `!support category <category id>`.',
+  categoryNotFound: '❌ Category not found on this server. Provide the ID of a **category** (right-click → Copy ID).',
+  categoryMissingPerms: (p: string[]) => `❌ In this category, I'm missing: ${p.join(', ')}`,
+  categorySaved: (c: string) => `✅ New tickets will be created in ${c}.\nTickets that are already open stay where they are.`,
+  categoryAdminOnly: '❌ You need the "Manage Channels" permission to change the category.',
+  bannedGuild: '❌ This server is not allowed to use this bot.',
 } as const;
 
 // ─────────────────────────────────────────────────────────────

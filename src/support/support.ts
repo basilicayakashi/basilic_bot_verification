@@ -34,9 +34,7 @@ import {
   getOpenSupportTicketByRequester,
   getSupportConfig,
   getSupportTicket,
-  getSupportSettings,
   insertSupportTicket,
-  upsertSupportCategory,
   SupportTicketRow,
   updateSupportTicketChannels,
   upsertSupportConfig,
@@ -47,8 +45,7 @@ import {
 // ─────────────────────────────────────────────────────────────
 
 const SUPPORT_GUILD_ID = process.env.SUPPORT_GUILD_ID ?? '';
-/** Valeur de secours si aucune catégorie n'a été choisie avec `!support category`. */
-const SUPPORT_CATEGORY_ID_FALLBACK = process.env.SUPPORT_CATEGORY_ID ?? '';
+const SUPPORT_CATEGORY_ID = process.env.SUPPORT_CATEGORY_ID ?? '';
 const SUPPORT_ROLE_ID = process.env.SUPPORT_ROLE_ID ?? '';
 
 /** Afficher le pseudo du membre du support dans les réponses envoyées au demandeur. */
@@ -79,6 +76,57 @@ const ID = {
 } as const;
 
 // Textes FR — à brancher sur ton messages.types.ts pour les 5 langues
+/*
+const T = {
+  ownerOnly: '❌ Seul le propriétaire du serveur peut initialiser le support.',
+  missingPerms: (p: string[]) => `❌ Il me manque ces permissions : ${p.join(', ')}`,
+  initDone: (ch: string) => `✅ Le support est initialisé dans ${ch}.`,
+  panelTitle: '🎫 Support',
+  panelText:
+    "Besoin d'aide ? Clique sur le bouton ci-dessous pour ouvrir une demande.\n" +
+    'Un salon privé sera créé pour suivre ta demande avec notre équipe.',
+  panelButton: 'Nouvelle demande',
+  modalTitle: 'Nouvelle demande de support',
+  subjectLabel: 'Objet de la demande',
+  subjectDesc: 'Un résumé en quelques mots',
+  descriptionLabel: 'Description détaillée',
+  descriptionDesc: 'Explique ton problème le plus précisément possible',
+  img1Label: 'Image 1 (facultatif)',
+  img2Label: 'Image 2 (facultatif)',
+  imgDesc: "Capture d'écran ou image utile",
+  notConfigured: "❌ Le support n'est pas configuré sur ce serveur.",
+  supportUnavailable: '❌ Le service de support est momentanément indisponible.',
+  alreadyOpen: (ch: string) => `ℹ️ Tu as déjà une demande en cours : ${ch}`,
+  processing: '⏳ Ta demande est déjà en cours de création…',
+  ticketCreated: (ch: string) => `✅ Ta demande a été créée : ${ch}`,
+  ignoredFiles: (n: number) => `\n⚠️ ${n} fichier(s) ignoré(s) (images uniquement, 10 Mo max).`,
+  genericError: '❌ Une erreur est survenue, réessaie plus tard.',
+  staffOnly: '❌ Réservé à l’équipe support.',
+  ticketNotFound: '❌ Ticket introuvable.',
+  ticketClosed: 'ℹ️ Ce ticket est déjà clôturé.',
+  replyModalTitle: (n: string) => `Répondre au ticket #${n}`,
+  replyLabel: 'Réponse',
+  replySent: '✅ Réponse envoyée au demandeur.',
+  requesterChannelGone: '❌ Le salon du demandeur est introuvable (supprimé ?).',
+  staffTeam: 'Équipe support',
+  closedByStaff: (who: string) => `🔒 Ticket clôturé par ${who}.`,
+  closedForUser: '🔒 Cette demande a été clôturée par l’équipe support. Merci !',
+  statusOpen: '🟢 Ouvert',
+  statusClosed: '🔒 Clôturé',
+  closedDone: (n: string) => `✅ Ticket #${n} clôturé.`,
+  ticketNotFoundOrClosed: '❌ Ticket introuvable ou déjà clôturé.',
+  noOpenTickets: '✅ Aucun ticket ouvert.',
+  openTicketsTitle: (n: number) => `🎫 Tickets ouverts (${n})`,
+  prefixCloseUsage: 'Usage : `!support close <numéro>` (ou sans numéro, dans le salon du ticket).',
+  prefixHelp:
+    '**Commandes support**\n' +
+    '`!support list` — tickets ouverts\n' +
+    '`!support close [numéro]` — clôturer un ticket (sans numéro : celui du salon courant)\n' +
+    '`!support help` — cette aide',
+  bannedGuild: '❌ Ce serveur n’est pas autorisé à utiliser ce bot.',
+} as const;
+*/
+
 const T = {
   ownerOnly: '❌ Only the server owner can set up support.',
   missingPerms: (p: string[]) => `❌ I'm missing these permissions: ${p.join(', ')}`,
@@ -148,7 +196,7 @@ const T = {
 
 /** À appeler au démarrage : vérifie la configuration. */
 export function initSupport(): void {
-  const missing = Object.entries({ SUPPORT_GUILD_ID, SUPPORT_ROLE_ID })
+  const missing = Object.entries({ SUPPORT_GUILD_ID, SUPPORT_CATEGORY_ID, SUPPORT_ROLE_ID })
     .filter(([, v]) => !v)
     .map(([k]) => k);
   if (missing.length) {
@@ -223,12 +271,12 @@ async function done(p: Promise<unknown>): Promise<true> {
 // ─────────────────────────────────────────────────────────────
 
 const REQUIRED_PERMS: [bigint, string][] = [
-  [PermissionFlagsBits.ViewChannel, 'View Channels'],
-  [PermissionFlagsBits.SendMessages, 'Send Messages'],
-  [PermissionFlagsBits.EmbedLinks, 'Embed Links'],
-  [PermissionFlagsBits.AttachFiles, 'Attach Files'],
-  [PermissionFlagsBits.ManageChannels, 'Manage Channels'],
-  [PermissionFlagsBits.ManageRoles, 'Manage Permissions'],
+  [PermissionFlagsBits.ViewChannel, 'Voir les salons'],
+  [PermissionFlagsBits.SendMessages, 'Envoyer des messages'],
+  [PermissionFlagsBits.EmbedLinks, 'Intégrer des liens'],
+  [PermissionFlagsBits.AttachFiles, 'Joindre des fichiers'],
+  [PermissionFlagsBits.ManageChannels, 'Gérer les salons'],
+  [PermissionFlagsBits.ManageRoles, 'Gérer les permissions'],
 ];
 
 async function handleInit(i: ChatInputCommandInteraction): Promise<void> {
@@ -399,14 +447,6 @@ async function handleNewTicketSubmit(i: ModalSubmitInteraction): Promise<void> {
       return;
     }
 
-    const supportCategoryId = await getSupportCategoryId();
-    const supportCategory = supportCategoryId ? supportGuild.channels.cache.get(supportCategoryId) : undefined;
-    if (!supportCategory || supportCategory.type !== ChannelType.GuildCategory) {
-      console.warn(`[support] Catégorie des tickets introuvable (${supportCategoryId || 'non configurée'}) — utilise !support category`);
-      await i.editReply(T.supportUnavailable);
-      return;
-    }
-
     // Re-vérification (le membre a pu rouvrir le modal dans un autre onglet)
     const existing = await firstValueFrom(getOpenSupportTicketByRequester(i.guild.id, i.user.id));
     if (existing?.requester_channel_id && i.guild.channels.cache.has(existing.requester_channel_id)) {
@@ -456,7 +496,7 @@ async function handleNewTicketSubmit(i: ModalSubmitInteraction): Promise<void> {
     supportChannel = await supportGuild.channels.create({
       name: `ticket-${num}-${slug(i.guild.name)}`,
       type: ChannelType.GuildText,
-      parent: supportCategory.id,
+      parent: SUPPORT_CATEGORY_ID,
       topic: `Ticket #${num} — ${i.guild.name} (${i.guild.id}) — ${i.user.username}`,
       permissionOverwrites: [
         { id: supportGuild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -751,9 +791,6 @@ export async function handleSupportPrefixCommand(message: Message): Promise<bool
       case 'close':
         await prefixClose(message, args[0], member.toString());
         break;
-      case 'category':
-        await prefixCategory(message, args[0]);
-        break;
       default:
         await message.reply(T.prefixHelp);
     }
@@ -813,65 +850,6 @@ async function prefixClose(message: Message<true>, arg: string | undefined, clos
 }
 
 // ─────────────────────────────────────────────────────────────
-// 7) Catégorie des tickets côté support (stockée en base)
-// ─────────────────────────────────────────────────────────────
-
-/** Cache mémoire : undefined = pas encore lu en base. */
-let cachedCategoryId: string | null | undefined;
-
-async function getSupportCategoryId(): Promise<string> {
-  if (cachedCategoryId === undefined) {
-    const settings = await firstValueFrom(getSupportSettings());
-    cachedCategoryId = settings?.category_id ?? null;
-  }
-  return cachedCategoryId || SUPPORT_CATEGORY_ID_FALLBACK;
-}
-
-const CATEGORY_PERMS: [bigint, string][] = [
-  [PermissionFlagsBits.ViewChannel, 'View Channels'],
-  [PermissionFlagsBits.ManageChannels, 'Manage Channels'],
-  [PermissionFlagsBits.ManageRoles, 'Manage Permissions'],
-  [PermissionFlagsBits.SendMessages, 'Send Messages'],
-  [PermissionFlagsBits.EmbedLinks, 'Embed Links'],
-  [PermissionFlagsBits.AttachFiles, 'Attach Files'],
-  [PermissionFlagsBits.MentionEveryone, 'Mention @everyone'],
-];
-
-async function prefixCategory(message: Message<true>, arg: string | undefined): Promise<void> {
-  // Sans argument : affiche la catégorie actuelle
-  if (!arg) {
-    const current = await getSupportCategoryId();
-    const cat = current ? message.guild.channels.cache.get(current) : undefined;
-    await message.reply(cat ? T.categoryCurrent(`**${cat.name}** (\`${cat.id}\`)`) : T.categoryNone);
-    return;
-  }
-
-  if (!message.member?.permissions.has(PermissionFlagsBits.ManageChannels)) {
-    await message.reply(T.categoryAdminOnly);
-    return;
-  }
-
-  // Accepte un ID brut ou une mention <#id>
-  const id = arg.replace(/^<#(\d+)>$/, '$1');
-  const category = message.guild.channels.cache.get(id);
-  if (!category || category.type !== ChannelType.GuildCategory) {
-    await message.reply(T.categoryNotFound);
-    return;
-  }
-
-  const perms = category.permissionsFor(message.guild.members.me!);
-  const missing = CATEGORY_PERMS.filter(([flag]) => !perms.has(flag)).map(([, name]) => name);
-  if (missing.length) {
-    await message.reply(T.categoryMissingPerms(missing));
-    return;
-  }
-
-  await firstValueFrom(upsertSupportCategory(category.id, message.author.id));
-  cachedCategoryId = category.id;
-  await message.reply(T.categorySaved(`**${category.name}**`));
-}
-
-// ─────────────────────────────────────────────────────────────
 // Utilitaires
 // ─────────────────────────────────────────────────────────────
 
@@ -887,7 +865,7 @@ function slug(s: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 20) || 'member'
+      .slice(0, 20) || 'membre'
   );
 }
 

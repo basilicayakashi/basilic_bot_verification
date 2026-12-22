@@ -180,7 +180,8 @@ const T = {
     '`!support list` — open tickets\n' +
     '`!support close [number]` — close a ticket (no number: the one in the current channel)\n' +
     '`!support category [id]` — show or set the category for new tickets\n' +
-    '`!support help` — this help',
+    '`!support help` — this help\n\n' +
+    'In a ticket channel, everything you type is sent to the requester, except messages starting with `//` (internal notes).',
   categoryCurrent: (c: string) => `📁 Category for new tickets: ${c}\nTo change it: \`!support category <category id>\``,
   categoryNone: '⚠️ No category configured. Use `!support category <category id>`.',
   categoryNotFound: '❌ Category not found on this server. Provide the ID of a **category** (right-click → Copy ID).',
@@ -189,7 +190,8 @@ const T = {
   categoryAdminOnly: '❌ You need the "Manage Channels" permission to change the category.',
   bannedGuild: '❌ This server is not allowed to use this bot.',
   requesterMessageAuthor: (who: string) => `💬 ${who}`,
-  relayFailed: '⚠️ Your message could not be forwarded to the support team. Please try again later.',
+  internalNoteHint: 'ℹ️ Messages starting with `//` stay internal and are not sent to the requester.',
+  relayFailed: '⚠️ This message could not be forwarded. Please try again later.',
 } as const;
 
 // ─────────────────────────────────────────────────────────────
@@ -366,6 +368,7 @@ async function handleOpenButton(i: ButtonInteraction): Promise<void> {
     // Salon supprimé à la main → on libère le ticket fantôme
     await firstValueFrom(closeSupportTicket(existing.id, 'system'));
     if (existing.requester_channel_id) openRequesterChannels.delete(existing.requester_channel_id);
+    if (existing.support_channel_id) openSupportChannels.delete(existing.support_channel_id);
   }
 
   await i.showModal(
@@ -530,7 +533,7 @@ async function handleNewTicketSubmit(i: ModalSubmitInteraction): Promise<void> {
     const files = toFiles(images);
 
     const supportMessage = await supportChannel.send({
-      content: `<@&${SUPPORT_ROLE_ID}>`,
+      content: `<@&${SUPPORT_ROLE_ID}>\n${T.internalNoteHint}`,
       embeds: [buildStaffTicketEmbed(ticket, i.guild, i.user.displayAvatarURL())],
       components: [staffButtons(ticket.id)],
       files,
@@ -555,6 +558,7 @@ async function handleNewTicketSubmit(i: ModalSubmitInteraction): Promise<void> {
       updateSupportTicketChannels(ticket.id, requesterChannel.id, supportChannel.id, supportMessage.id),
     );
     openRequesterChannels.set(requesterChannel.id, ticket.id);
+    openSupportChannels.set(supportChannel.id, ticket.id);
 
     await i.editReply(
       T.ticketCreated(requesterChannel.toString()) + (ignored > 0 ? T.ignoredFiles(ignored) : ''),
@@ -740,6 +744,7 @@ async function closeTicket(client: Client, ticketId: number, closedById: string,
   const ticket = await firstValueFrom(closeSupportTicket(ticketId, closedById));
   if (!ticket) return false;
   if (ticket.requester_channel_id) openRequesterChannels.delete(ticket.requester_channel_id);
+  if (ticket.support_channel_id) openSupportChannels.delete(ticket.support_channel_id);
 
   // Côté demandeur : message + salon passé en lecture seule
   const requesterChannel = await fetchTextChannel(client, ticket.guild_id, ticket.requester_channel_id);
@@ -859,8 +864,12 @@ async function prefixClose(message: Message<true>, arg: string | undefined, clos
 // 7) Messages du demandeur → relayés dans le salon du support
 // ─────────────────────────────────────────────────────────────
 
-/** Salons demandeur des tickets ouverts → id du ticket (évite une requête SQL par message). */
-const openRequesterChannels = new Map<string, number>();
+/** Salons des tickets ouverts → id du ticket (évite une requête SQL par message). */
+const openRequesterChannels = new Map<string, number>(); // côté serveur client
+const openSupportChannels = new Map<string, number>();   // côté serveur de support
+
+/** Préfixe des notes internes du support : ces messages ne sont pas envoyés au demandeur. */
+const INTERNAL_NOTE_PREFIX = '//';
 let openChannelsLoaded: Promise<void> | null = null;
 
 function ensureOpenChannelsLoaded(): Promise<void> {
@@ -869,6 +878,7 @@ function ensureOpenChannelsLoaded(): Promise<void> {
       .then((tickets) => {
         for (const t of tickets) {
           if (t.requester_channel_id) openRequesterChannels.set(t.requester_channel_id, t.id);
+          if (t.support_channel_id) openSupportChannels.set(t.support_channel_id, t.id);
         }
       })
       .catch((err) => {
@@ -880,8 +890,10 @@ function ensureOpenChannelsLoaded(): Promise<void> {
 }
 
 /**
- * À appeler dans MessageCreate. Si le message est écrit dans le salon d'un ticket ouvert
- * côté demandeur, il est recopié dans le salon du support. Retourne true dans ce cas.
+ * À appeler dans MessageCreate. Relaye les messages écrits dans un ticket ouvert :
+ *  - salon du demandeur → salon du support ;
+ *  - salon du support (membres @support) → salon du demandeur, sauf les notes internes `//…`.
+ * Retourne true si le message appartient à un ticket.
  */
 export async function handleSupportTicketMessage(message: Message): Promise<boolean> {
   if (message.author.bot || !message.inGuild()) return false;
@@ -893,18 +905,32 @@ export async function handleSupportTicketMessage(message: Message): Promise<bool
     return false;
   }
 
-  const ticketId = openRequesterChannels.get(message.channelId);
+  const fromRequester = openRequesterChannels.get(message.channelId);
+  const fromSupport = openSupportChannels.get(message.channelId);
+  const ticketId = fromRequester ?? fromSupport;
   if (ticketId === undefined) return false;
+  const direction: 'toSupport' | 'toRequester' = fromRequester !== undefined ? 'toSupport' : 'toRequester';
+
+  // Côté support : seuls les membres @support parlent au demandeur, et `//…` reste interne
+  if (direction === 'toRequester') {
+    if (message.guildId !== SUPPORT_GUILD_ID) return false;
+    if (!message.member?.roles.cache.has(SUPPORT_ROLE_ID)) return true;
+    if (message.content.trimStart().startsWith(INTERNAL_NOTE_PREFIX)) return true;
+  }
 
   try {
     const ticket = await firstValueFrom(getSupportTicket(ticketId));
     if (!ticket || ticket.status !== 'open') {
-      openRequesterChannels.delete(message.channelId);
+      openRequesterChannels.delete(ticket?.requester_channel_id ?? message.channelId);
+      openSupportChannels.delete(ticket?.support_channel_id ?? message.channelId);
       return true;
     }
 
-    const supportChannel = await fetchTextChannel(message.client, SUPPORT_GUILD_ID, ticket.support_channel_id);
-    if (!supportChannel) throw new Error(`Salon support introuvable pour le ticket #${ticket.id}`);
+    const target =
+      direction === 'toSupport'
+        ? await fetchTextChannel(message.client, SUPPORT_GUILD_ID, ticket.support_channel_id)
+        : await fetchTextChannel(message.client, ticket.guild_id, ticket.requester_channel_id);
+    if (!target) throw new Error(`Salon cible introuvable pour le ticket #${ticket.id} (${direction})`);
 
     // Pièces jointes ré-uploadées (les liens d'origine expirent)
     const files = [...message.attachments.values()]
@@ -912,25 +938,39 @@ export async function handleSupportTicketMessage(message: Message): Promise<bool
       .slice(0, 10)
       .map((a) => ({ attachment: a.url, name: a.name }));
 
+    // Message vide (sticker seul, pièces jointes trop lourdes…) : rien à relayer
+    if (!message.content && files.length === 0) return true;
+
     const embed = new EmbedBuilder()
-      .setColor(COLORS.open)
-      .setAuthor({
-        name: T.requesterMessageAuthor(`${message.author.username} (${message.author.id})`),
-        iconURL: message.author.displayAvatarURL(),
-      })
       .setFooter({ text: `Ticket #${ticketNumber(ticket.id)}` })
       .setTimestamp(message.createdAt);
     if (message.content) embed.setDescription(message.content.slice(0, 4096));
 
-    // Message vide (sticker seul, pièces jointes trop lourdes…) : rien à relayer
-    if (!message.content && files.length === 0) return true;
+    if (direction === 'toSupport') {
+      embed.setColor(COLORS.open).setAuthor({
+        name: T.requesterMessageAuthor(`${message.author.username} (${message.author.id})`),
+        iconURL: message.author.displayAvatarURL(),
+      });
+      await target.send({ embeds: [embed], files, allowedMentions: { parse: [] } });
+    } else {
+      const staff = message.member!;
+      embed.setColor(COLORS.reply).setAuthor(
+        SHOW_STAFF_NAME
+          ? { name: `${staff.displayName} — ${T.staffTeam}`, iconURL: staff.displayAvatarURL() }
+          : { name: T.staffTeam },
+      );
+      await target.send({
+        content: `<@${ticket.user_id}>`,
+        embeds: [embed],
+        files,
+        allowedMentions: { users: [ticket.user_id] },
+      });
+    }
 
-    await supportChannel.send({ embeds: [embed], files, allowedMentions: { parse: [] } });
-
-    // Accusé de réception discret pour le demandeur
+    // Accusé de réception discret : le message est bien parti
     await message.react('📨').catch(() => null);
   } catch (err) {
-    console.error('[support] Relais du message demandeur échoué', err);
+    console.error('[support] Relais du message échoué', err);
     await message.reply(T.relayFailed).catch(() => null);
   }
   return true;

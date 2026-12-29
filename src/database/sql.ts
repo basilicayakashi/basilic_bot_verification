@@ -80,8 +80,14 @@ export function initDb(): Observable<void> {
       staff_role_id               TEXT NOT NULL,
       created_by                  TEXT NOT NULL,
       updated_at                  TIMESTAMPTZ NOT NULL,
-      verification_timeout_hours  INTEGER NOT NULL DEFAULT 0
+      verification_timeout_hours  INTEGER NOT NULL DEFAULT 0,
+      use_embed                   BOOLEAN NOT NULL DEFAULT FALSE
     )`,
+
+    // Migration : ajoute la colonne sur les bases déjà existantes
+    `ALTER TABLE guild_verification_settings
+     ADD COLUMN IF NOT EXISTS use_embed BOOLEAN NOT NULL DEFAULT FALSE`,
+
 
     // Questions de vérification par serveur
     `CREATE TABLE IF NOT EXISTS guild_verification_questions (
@@ -496,20 +502,22 @@ export function upsertGuildVerificationSettings(
   staffRoleId: string,
   createdBy: string,
   updatedAt: string,
-  verificationTimeoutHours: number
+  verificationTimeoutHours: number,
+  useEmbed: boolean
 ): Observable<void> {
   return execute(
     `INSERT INTO guild_verification_settings
-       (guild_id, verified_role_id, staff_category_id, staff_role_id, created_by, updated_at, verification_timeout_hours)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (guild_id, verified_role_id, staff_category_id, staff_role_id, created_by, updated_at, verification_timeout_hours, use_embed)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (guild_id) DO UPDATE SET
        verified_role_id           = EXCLUDED.verified_role_id,
        staff_category_id          = EXCLUDED.staff_category_id,
        staff_role_id              = EXCLUDED.staff_role_id,
        created_by                 = EXCLUDED.created_by,
        updated_at                 = EXCLUDED.updated_at,
-       verification_timeout_hours = EXCLUDED.verification_timeout_hours`,
-    [guildId, verifiedRoleId, staffCategoryId, staffRoleId, createdBy, updatedAt, verificationTimeoutHours]
+       verification_timeout_hours = EXCLUDED.verification_timeout_hours,
+       use_embed                  = EXCLUDED.use_embed`,
+    [guildId, verifiedRoleId, staffCategoryId, staffRoleId, createdBy, updatedAt, verificationTimeoutHours, useEmbed]
   );
 }
 
@@ -1466,6 +1474,7 @@ export type GuildVerificationSettingsRow = {
   created_by: string;
   updated_at: string;
   verification_timeout_hours: number;
+  use_embed: boolean;
 };
 
 export type GuildSpamSettingsRow = {

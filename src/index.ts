@@ -258,6 +258,18 @@ export const commands = [
         })
         .setRequired(false)
         .setMinValue(0)
+     )
+    .addBooleanOption((option) =>
+      option
+        .setName("use_embed")
+        .setDescription("Publish verification requests as an embed (default: no)")
+        .setDescriptionLocalizations({
+          [Locale.French]: "Publier les demandes de vérification sous forme d'embed (par défaut : non)",
+          [Locale.SpanishES]: "Publicar las solicitudes de verificación como embed (por defecto: no)",
+          [Locale.German]: "Verifizierungsanfragen als Embed veröffentlichen (Standard: nein)",
+          [Locale.Polish]: "Publikuj prośby o weryfikację jako embed (domyślnie: nie)",
+        })
+        .setRequired(false)
     ),
 
   new SlashCommandBuilder()
@@ -2131,6 +2143,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         const staffCategoryId = interaction.options.getString("staff_category_id", true);
         const staffRoleId = interaction.options.getRole("staff_role", true);
         const verificationTimeoutHours = interaction.options.getInteger("verification_timeout_hours", false) ?? 0;
+        const useEmbed = interaction.options.getBoolean("use_embed", false) ?? false;
 
         const nowIso = new Date().toISOString();
 
@@ -2141,7 +2154,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
           staffRoleId.id,
           interaction.user.id,
           nowIso,
-          verificationTimeoutHours
+          verificationTimeoutHours,
+          useEmbed
         ));
 
         if (!interaction.channel || interaction.channel.type !== ChannelType.GuildText) {

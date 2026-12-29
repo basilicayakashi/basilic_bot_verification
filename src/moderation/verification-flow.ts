@@ -1,6 +1,7 @@
 import {
   ActionRowBuilder,
   ButtonBuilder,
+  EmbedBuilder,
   FileUploadBuilder,
   LabelBuilder,
   ModalBuilder,
@@ -20,11 +21,129 @@ import {
   getGuildVerificationSettings,
   getVerifiedUser,
   insertVerifiedUser,
-  cancelPendingMemberReminders ,
+  cancelPendingMemberReminders,
+  GuildVerificationQuestionRow,
 } from "../database/sql.js";
 import { firstValueFrom } from "rxjs";
 
 const pendingVerifications = new Set<string>();
+
+type FinalAction = "approved" | "rejected" | "blacklisted";
+
+const EMBED_COLOR_PENDING = 0x5865f2;
+const EMBED_COLORS: Record<FinalAction, number> = {
+  approved: 0x57f287,
+  rejected: 0xed4245,
+  blacklisted: 0x23272a,
+};
+
+/** Footer de l'embed : sert aussi à reconnaître nos embeds (≠ aperçus de liens générés par Discord) */
+function verificationEmbedFooter(userId: string): string {
+  return `ID: ${userId}`;
+}
+
+/** Construit la demande de vérification au format embed */
+function buildVerificationEmbeds({
+  member,
+  questions,
+  interaction,
+  accountAgeText,
+  createdTimestamp,
+  msgServer,
+}: {
+  member: any;
+  questions: GuildVerificationQuestionRow[];
+  interaction: any;
+  accountAgeText: string;
+  createdTimestamp: number;
+  msgServer: any;
+}): EmbedBuilder[] {
+  const mainEmbed = new EmbedBuilder()
+    .setColor(EMBED_COLOR_PENDING)
+    .setAuthor({ name: member.user.tag, iconURL: member.user.displayAvatarURL() })
+    .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
+    .setDescription(msgServer.newVerificationRequest)
+    .addFields(
+      { name: msgServer.memberLabel, value: `<@${member.id}>`, inline: true },
+      { name: msgServer.accountAgeLabel, value: accountAgeText, inline: true },
+      { name: msgServer.accountCreatedOnLabel, value: `<t:${createdTimestamp}:F>` }
+    )
+    .setFooter({ text: verificationEmbedFooter(member.id) })
+    .setTimestamp();
+
+  const embeds = [mainEmbed];
+  let hasMainImage = false;
+
+  for (const question of questions) {
+    if (
+      question.question_type === "text_short" ||
+      question.question_type === "text_paragraph"
+    ) {
+      const answer = interaction.fields.getTextInputValue(question.question_key).trim();
+      // Discord refuse un champ vide (question facultative sans réponse)
+      mainEmbed.addFields({ name: question.question_label, value: answer || "-" });
+      continue;
+    }
+
+    if (question.question_type === "file_image") {
+      const file = interaction.fields
+        .getUploadedFiles(question.question_key, question.required === true)
+        ?.first();
+
+      if (!file) {
+        mainEmbed.addFields({ name: question.question_label, value: msgServer.noFileProvided });
+        continue;
+      }
+
+      // Le lien reste disponible même si Discord ne sait pas afficher le fichier
+      mainEmbed.addFields({ name: question.question_label, value: `[📎](${file.url})` });
+
+      if (!file.contentType?.startsWith("image/")) continue;
+
+      // Un embed ne contient qu'une image : les suivantes ont leur propre embed
+      if (!hasMainImage) {
+        mainEmbed.setImage(file.url);
+        hasMainImage = true;
+      } else {
+        embeds.push(
+          new EmbedBuilder()
+            .setColor(EMBED_COLOR_PENDING)
+            .setTitle(question.question_label)
+            .setImage(file.url)
+        );
+      }
+    }
+  }
+
+  return embeds;
+}
+
+/**
+ * Ajoute la décision du staff au message de vérification.
+ * Se base sur le format du message lui-même et non sur le paramétrage actuel :
+ * les demandes déjà publiées restent correctes si use_embed change entre-temps.
+ */
+function buildDecisionEdit(
+  message: any,
+  targetUserId: string,
+  decisionText: string,
+  finalAction: FinalAction
+) {
+  const [mainEmbed, ...otherEmbeds] = message.embeds;
+
+  if (mainEmbed?.footer?.text !== verificationEmbedFooter(targetUserId)) {
+    return { content: `${message.content}\n\n${decisionText}` };
+  }
+
+  return {
+    embeds: [
+      EmbedBuilder.from(mainEmbed)
+        .setColor(EMBED_COLORS[finalAction])
+        .addFields({ name: "\u200b", value: decisionText.slice(0, 1024) }),
+      ...otherEmbeds,
+    ],
+  };
+}
 
 export type VerificationFlowDeps = {
   client: any;
@@ -360,9 +479,12 @@ export async function handleVerificationButtons({
 
       // On édite le message directement (pas besoin du token d'interaction pour ça)
       await interaction.message.edit({
-        content:
-          `${interaction.message.content}\n\n` +
+        ...buildDecisionEdit(
+          interaction.message,
+          targetMember.id,
           msgServer.verificationAcceptedBy(staffMember.id, targetMember.id),
+          "approved"
+        ),
         components: [deps.buildDisabledDecisionButtonsRow("approved", msgServer)],
       });
 
@@ -464,9 +586,12 @@ export async function handleVerificationButtons({
     } catch { }
 
     await interaction.message.edit({
-      content:
-        `${interaction.message.content}\n\n` +
+      ...buildDecisionEdit(
+        interaction.message,
+        targetMember.id,
         msgServer.verificationDeniedBy(staffMember.id, targetMember.id),
+        "rejected"
+      ),
       components: [deps.buildDisabledDecisionButtonsRow("rejected", msgServer)],
     });
 
@@ -564,10 +689,13 @@ export async function handleVerificationModals({
     } catch { }
 
     await interaction.message.edit({
-      content:
-        `${interaction.message.content}\n\n` +
+      ...buildDecisionEdit(
+        interaction.message,
+        targetUserId,
         `${msgServer.userBlacklistedBy(staffMember.id, targetUserId)}\n` +
         `**${msgServer.reasonLabel}:** ${reason}`,
+        "blacklisted"
+      ),
       components: [deps.buildDisabledDecisionButtonsRow("blacklisted", msgServer)],
     });
 
@@ -636,10 +764,13 @@ export async function handleVerificationModals({
 
     // 1. Modifier le message original pour désactiver les boutons
     await interaction.message.edit({
-      content:
-        `${interaction.message.content}\n\n` +
+      ...buildDecisionEdit(
+        interaction.message,
+        targetMember.id,
         `${msgServer.verificationDeniedBy(staffMember.id, targetMember.id)}\n` +
         `**${msgServer.reasonLabel}:** ${reason || msgServer.noReasonProvided}`,
+        "rejected"
+      ),
       components: [deps.buildDisabledDecisionButtonsRow("rejected", msgServer)],
     });
 
@@ -745,47 +876,63 @@ export async function handleVerificationModals({
         ],
       });
 
-      let content =
-        `${msgServer.newVerificationRequest}\n\n` +
-        `**${msgServer.memberLabel}:** <@${member.id}>\n` +
-        `**${msgServer.tagLabel}:** ${member.user.tag}\n` +
-        `**${msgServer.accountCreatedOnLabel}:** <t:${createdTimestamp}:F>\n` +
-        `**${msgServer.accountAgeLabel}:** ${accountAgeText}\n\n`;
+      // ── MESSAGE 1 : réponses de vérification ──────────────────────────
+      if (guildSettings.use_embed) {
+        await (verificationChannel as TextChannel).send({
+          // La mention reste hors de l'embed : dans un embed, elle ne notifie personne
+          content: msgServer.verificationWaiting(guildSettings.staff_role_id),
+          embeds: buildVerificationEmbeds({
+            member,
+            questions,
+            interaction,
+            accountAgeText,
+            createdTimestamp,
+            msgServer,
+          }),
+          components: [deps.buildDecisionButtonsRow(member.id, msgServer)],
+          allowedMentions: { roles: [guildSettings.staff_role_id] },
+        });
+      } else {
+        let content =
+          `${msgServer.newVerificationRequest}\n\n` +
+          `**${msgServer.memberLabel}:** <@${member.id}>\n` +
+          `**${msgServer.tagLabel}:** ${member.user.tag}\n` +
+          `**${msgServer.accountCreatedOnLabel}:** <t:${createdTimestamp}:F>\n` +
+          `**${msgServer.accountAgeLabel}:** ${accountAgeText}\n\n`;
 
-      for (const question of questions) {
-        if (
-          question.question_type === "text_short" ||
-          question.question_type === "text_paragraph"
-        ) {
-          const answer = interaction.fields.getTextInputValue(question.question_key).trim();
-          content += `**${question.question_label}:** ${answer}\n`;
-          continue;
-        }
+        for (const question of questions) {
+          if (
+            question.question_type === "text_short" ||
+            question.question_type === "text_paragraph"
+          ) {
+            const answer = interaction.fields.getTextInputValue(question.question_key).trim();
+            content += `**${question.question_label}:** ${answer}\n`;
+            continue;
+          }
 
-        if (question.question_type === "file_image") {
-          const files = interaction.fields.getUploadedFiles(
-            question.question_key,
-            question.required === true
-          );
+          if (question.question_type === "file_image") {
+            const files = interaction.fields.getUploadedFiles(
+              question.question_key,
+              question.required === true
+            );
 
-          const file = files?.first();
+            const file = files?.first();
 
-          if (file) {
-            content += `**${question.question_label}:** ${file.url}\n`;
-          } else {
-            content += `**${question.question_label}:** ${msgServer.noFileProvided}\n`;
+            if (file) {
+              content += `**${question.question_label}:** ${file.url}\n`;
+            } else {
+              content += `**${question.question_label}:** ${msgServer.noFileProvided}\n`;
+            }
           }
         }
+
+        content += `\n${msgServer.verificationWaiting(guildSettings.staff_role_id)}`;
+
+        await (verificationChannel as TextChannel).send({
+          content,
+          components: [deps.buildDecisionButtonsRow(member.id, msgServer)],
+        });
       }
-
-
-      content += `\n${msgServer.verificationWaiting(guildSettings.staff_role_id)}`;
-
-      // ── MESSAGE 1 : réponses de vérification ──────────────────────────
-      await (verificationChannel as TextChannel).send({
-        content,
-        components: [deps.buildDecisionButtonsRow(member.id, msgServer)],
-      });
 
       // ── MESSAGE 2 : statut blacklist ──────────────────────────────────
       const blacklistedEverywhere = await firstValueFrom(
